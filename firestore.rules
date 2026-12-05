@@ -27,6 +27,21 @@ service cloud.firestore {
           && get(/databases/$(database)/documents/users/$(uid)).data.get('adF', {'k': '', 'u': 0}).k == feat
           && get(/databases/$(database)/documents/users/$(uid)).data.get('adF', {'k': '', 'u': 0}).u > request.time.toMillis());
     }
+    function cfgGet(k, d) {
+      return !exists(/databases/$(database)/documents/config/app) ? d
+        : get(/databases/$(database)/documents/config/app).data.get(k, d);
+    }
+    function hasFeat(uid, feat) {
+      return exists(/databases/$(database)/documents/users/$(uid))
+        && get(/databases/$(database)/documents/users/$(uid)).data.get('adF', {'k': '', 'u': 0}).k == feat
+        && get(/databases/$(database)/documents/users/$(uid)).data.get('adF', {'k': '', 'u': 0}).u > request.time.toMillis();
+    }
+    function underTxLimit(uid) {
+      return cfgGet('sub', false) != true
+        || hasFeat(uid, 'unlimited')
+        || !exists(/databases/$(database)/documents/stats/$(uid))
+        || get(/databases/$(database)/documents/stats/$(uid)).data.get('e', 0) < cfgGet('freeMaxTx', 300);
+    }
     function notBanned(uid) {
       return !exists(/databases/$(database)/documents/banned/$(uid));
     }
@@ -38,7 +53,12 @@ service cloud.firestore {
       allow delete: if request.auth != null && (request.auth.uid == uid || isAdmin());
       match /entries/{eid} {
         allow read, delete: if request.auth != null && request.auth.uid == uid && notBanned(uid);
-        allow create, update: if request.auth != null && request.auth.uid == uid && notBanned(uid)
+        allow create: if request.auth != null && request.auth.uid == uid && notBanned(uid)
+          && request.resource.data.keys().size() <= 16
+          && request.resource.data.a is number
+          && request.resource.data.m is string
+          && underTxLimit(uid);
+        allow update: if request.auth != null && request.auth.uid == uid && notBanned(uid)
           && request.resource.data.keys().size() <= 16
           && request.resource.data.a is number
           && request.resource.data.m is string;
@@ -101,8 +121,24 @@ service cloud.firestore {
     }
     match /stats/{uid} {
       allow read: if isAdmin();
-      allow create, update: if request.auth != null && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['e', 'm', 'd', 'last']);
+      // e/m/d are counters the app reports; a brand-new account cannot claim more than 1
+      // entry, and every later write may only grow e by cfg statStep (default 100).
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['e', 'm', 'd', 'last'])
+        && request.resource.data.e is int && request.resource.data.e >= 0
+        && request.resource.data.e <= cfgGet('statCreateMax', 1)
+        && request.resource.data.m is int && request.resource.data.m >= 0
+        && request.resource.data.m <= request.resource.data.e
+        && request.resource.data.d is int && request.resource.data.d >= 0
+        && request.resource.data.d <= request.resource.data.e;
+      allow update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['e', 'm', 'd', 'last'])
+        && request.resource.data.e is int && request.resource.data.e >= resource.data.e
+        && request.resource.data.e - resource.data.e <= cfgGet('statStep', 100)
+        && request.resource.data.m is int && request.resource.data.m >= 0
+        && request.resource.data.m <= request.resource.data.e
+        && request.resource.data.d is int && request.resource.data.d >= 0
+        && request.resource.data.d <= request.resource.data.e;
       allow delete: if isAdmin() || (request.auth != null && request.auth.uid == uid);
     }
     match /presence/{uid} {
