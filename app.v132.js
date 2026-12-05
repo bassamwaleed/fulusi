@@ -37,7 +37,7 @@ const PRESETS = {
 const subList = (c) => (PRESETS[c] || []).map((p, k) => ({ i: 100000 + CATS.findIndex((x) => x.v === c) * 100 + k, c, l: p[1], g: p[0] })).concat((store && store.sc ? store.sc : []).filter((b) => b.c === c));
 const subOf = (x) => x && x.s ? subList(x.c).find((b) => b.i === x.s) || null : null;
 const rowIc = (x) => { if (x.k === 'i') return 'in'; const b = subOf(x); return b && b.g ? b.g : x.c; };
-const EMPTY = () => ({ inc: 0, gn: '', gt: 0, np: 50, sp: 20, e: [], nx: 1, bg: {}, sbg: {}, rc: [], gl: [], qk: [], db: [], gm: [], wl: [], bk: {}, sc: [], cc: [], ic: [], ro: true, th: 'auto', num: 'en', adU: 0, adF: null, fa: [{ i: 1, n: 'كاش', t: 'cash', b: 0 }], tf: [], fl: 0, fi: 0, sal: null, salm: {} });
+const EMPTY = () => ({ inc: 0, gn: '', gt: 0, np: 50, sp: 20, e: [], nx: 1, bg: {}, sbg: {}, rc: [], gl: [], qk: [], db: [], gm: [], wl: [], bk: {}, sc: [], cc: [], ic: [], ro: true, th: 'auto', num: 'en', adU: 0, adF: null, fa: [{ i: 1, n: 'كاش', t: 'cash', b: 0 }], tf: [], fl: 0, fi: 0, sal: null, salm: {}, lt: 0, ltSeen: 0, ltc: '' });
 const $ = (s, r = document) => r.querySelector(s);
 const app = $('#app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -184,6 +184,7 @@ function clean(p) {
   s.gn = ''; s.gt = 0;
   s.adU = Math.max(0, +p.adU || 0);
   s.adF = p.adF && typeof p.adF === 'object' && typeof p.adF.k === 'string' ? { k: String(p.adF.k), u: +p.adF.u || 0 } : null;
+  s.lt = Math.max(0, +p.lt || 0); s.ltSeen = +p.ltSeen ? 1 : 0; s.ltc = typeof p.ltc === 'string' ? p.ltc.slice(0, 40) : '';
   s.qk = (Array.isArray(p.qk) ? p.qk : []).filter((x) => x && okc(x.c) && +x.a > 0).map((x) => ({ i: +x.i || 0, l: String(x.l || '').slice(0, 20), c: x.c, a: +x.a }));
   const idfix = (arr) => { let mx = arr.reduce((m, x) => Math.max(m, x.i), 0); arr.forEach((x) => { if (!x.i) x.i = ++mx; }); };
   s.db = (Array.isArray(p.db) ? p.db : []).filter((x) => x && +x.t > 0 && (x.w === 'me' || x.w === 'them')).map((x) => ({ i: +x.i || 0, w: x.w, p: String(x.p || '').slice(0, 30), t: +x.t, mo: Math.max(0, +x.mo || 0), dd: Math.min(28, Math.max(0, +x.dd || 0)), n: String(x.n || '').slice(0, 40), sd: dparse(x.sd) ? x.sd : '', ed: dparse(x.ed) ? x.ed : '', ...(x.ty === 'open' || x.ty === 'lump' ? { ty: x.ty } : {}), ...(x.ty === 'lump' && dparse(x.ld) ? { ld: x.ld } : {}), ...(dcgOk(x.cg, s) ? { cg: x.cg } : {}), py: (Array.isArray(x.py) ? x.py : []).filter((y) => y && +y.a > 0).map((y) => { const o = { m: String(y.m || ''), d: +y.d || 1, a: +y.a }; if (+y.e > 0) o.e = +y.e; return o; }).slice(-300), ...(+x.sh === 1 ? { sh: 1 } : {}), ...shClean(x) }));
@@ -222,8 +223,10 @@ function subOn() { if (pvAs && isAdm) return true; return !!(cfg && cfg.sub === 
 const FN = { reports: 'التقارير المتقدمة', pdf: 'تصدير PDF', budgets: 'ميزانيات بلا حدود', wallets: 'محافظ بلا حدود', debts: 'ديون بلا حدود', share: 'مشاركة الجمعيات والديون' };
 const FEATS = [['reports', 'التقارير المتقدمة', 'تحليل شهري كامل ومقارنات'], ['pdf', 'تصدير PDF', 'احفظ تقريرك الشهري ملف'], ['budgets', 'ميزانيات بلا حدود', 'حد لكل بند مصروف'], ['wallets', 'محافظ بلا حدود', 'قسّم فلوسك على محافظ'], ['debts', 'ديون بلا حدود', 'أكتر من حد النسخة المجانية'], ['share', 'مشاركة الجمعيات والديون', 'كود مشاهدة لأهلك وصحابك']];
 function featAny() { if (pvAs === 'ad' && isAdm) return 'reports'; const f = mainStore.adF; return f && typeof f === 'object' && +f.u > Date.now() ? f.k : ''; }
+const lifeOn = () => !!(store && store.lt > 0) || !!(mainStore && mainStore.lt > 0);
 function featOk(k) {
   if (!subOn()) return true;
+  if (lifeOn()) return true;
   if (acc().ok) return true;
   return featAny() === k;
 }
@@ -233,14 +236,14 @@ function lockCard(k) {
 function pfOn(k) { if (!cfg || !cfg.pf) return true; return cfg.pf[k] !== false; }
 function openPro() { location.hash = '#pro'; }
 function offerHtml() {
-  if (!subOn() || cfg.offer === false) return '';
+  if (!subOn() || cfg.offer === false || lifeOn()) return '';
   const a = acc();
   if (a.kind !== 'trial' || a.left > 2) return '';
   const pm = digits(cfg.pm) || '50', po = digits(cfg.po) || '25';
   return `<div class="card" style="border-color:#e8c57c;background:#fdf8ec"><div class="row"><div style="font-size:24px">⏳</div><div style="flex:1"><b style="font-size:13.5px">فاضل ${a.left === 1 ? 'يوم واحد' : a.left + ' يوم'} على انتهاء تجربتك</b><div class="sub" style="font-size:13px">اشترك دلوقتي وخد أول شهر بـ ${esc(po)} ج بدل ${esc(pm)} ج 🎁</div></div></div><a class="btn" style="margin-top:10px;padding:10px;font-size:13px;display:block;text-align:center;text-decoration:none" href="#pro">استفد بالعرض</a><div class="sub" style="font-size:13px;margin-top:8px;text-align:center">من غير اشتراك هتكمل بالنسخة المجانية عادي</div></div>`;
 }
 function adBannerHtml() {
-  if (!subOn() || acc().ok || cfg.ads === false) return '';
+  if (!subOn() || acc().ok || cfg.ads === false || lifeOn()) return '';
   try { if (localStorage.getItem('fulusi.adx') === new Date().toDateString()) return ''; } catch (e) {}
   return `<div class="card" style="border-style:dashed;background:#f7f3ea"><div class="row" style="justify-content:space-between;margin-bottom:6px"><span class="chip" style="font-size:13px">إعلان</span><button class="btn ghost" id="adx" type="button" style="padding:2px 10px;font-size:13px">✕</button></div><div class="row"><div style="font-size:26px">🛒</div><div style="flex:1"><b style="font-size:13px">مساحة إعلانية (تجريبية)</b><div class="sub" style="font-size:13px">هنا هيظهر إعلان خفيف لما شبكة الإعلانات تتربط فعلًا.</div></div></div><div class="sub" style="font-size:13px;margin-top:8px;text-align:center"><a href="#pro">شيل الإعلانات مع Pro ✨</a></div></div>`;
 }
@@ -286,10 +289,44 @@ function proView() {
   <div class="card"><div style="font-size:13.5px;line-height:2">✅ تقارير متقدمة وتصدير PDF<br>✅ محافظ وميزانيات بلا حدود<br>✅ من غير إعلانات خالص<br>✅ نسخ احتياطي سحابي تلقائي</div></div>
   <button class="btn" id="probuy" type="button" style="width:100%">اشترك دلوقتي</button>
   <div id="pronote"></div>
-  ${subOn() && !acc().ok && cfg.wad !== false ? `<div class="card"><b style="font-size:14px">مش جاهز تشترك؟ افتح ميزة بإعلان 🎬</b><div class="sub" style="font-size:13px;margin:4px 0 10px">شوف إعلان قصير والميزة اللي تختارها تتفتح 24 ساعة — ميزة واحدة في المرة.</div>${FEATS.filter(([k]) => pfOn(k)).map(([k, l, d]) => `<div class="row" style="margin-top:6px"><div style="flex:1"><b style="font-size:13px">${l}</b><div class="sub" style="font-size:13px">${d}</div></div>${featAny() === k ? '<span class="chip">مفتوحة ✓</span>' : `<button class="btn sec" data-feat="${k}" type="button" style="padding:8px 12px;font-size:13px;white-space:nowrap">🎬 افتحها يوم</button>`}</div>`).join('')}</div>` : ''}
+  ${subOn() && !acc().ok && cfg.wad !== false && !lifeOn() ? `<div class="card"><b style="font-size:14px">مش جاهز تشترك؟ افتح ميزة بإعلان 🎬</b><div class="sub" style="font-size:13px;margin:4px 0 10px">شوف إعلان قصير والميزة اللي تختارها تتفتح 24 ساعة — ميزة واحدة في المرة.</div>${FEATS.filter(([k]) => pfOn(k)).map(([k, l, d]) => `<div class="row" style="margin-top:6px"><div style="flex:1"><b style="font-size:13px">${l}</b><div class="sub" style="font-size:13px">${d}</div></div>${featAny() === k ? '<span class="chip">مفتوحة ✓</span>' : `<button class="btn sec" data-feat="${k}" type="button" style="padding:8px 12px;font-size:13px;white-space:nowrap">🎬 افتحها يوم</button>`}</div>`).join('')}</div>` : ''}
   <p class="sub" style="font-size:13px;text-align:center;margin-top:10px">التسجيل اليومي والميزانية الأساسية مجانًا للأبد</p>`);
   $('#probuy').onclick = () => { $('#pronote').innerHTML = `<div class="card" style="border-color:#e8c57c"><b style="font-size:13px">⚠️ نسخة تجريبية</b><div class="sub" style="font-size:13px;margin-top:4px">الدفع الحقيقي لسه مش متوصل — مفيش فلوس هتتخصم. لو عايز تشترك فعلًا كلم الإدارة:</div>${wa ? `<a class="btn sec" style="margin-top:10px;display:block;text-align:center;text-decoration:none" href="https://wa.me/${wa}" target="_blank" rel="noopener">كلم الإدارة واتساب</a>` : ''}</div>`; };
   document.querySelectorAll('[data-feat]').forEach((b) => b.onclick = () => watchAd(b.dataset.feat));
+}
+
+let lifeShown = false, lifeMsg = '';
+function lifeView() {
+  const on = lifeOn();
+  shell(`<section style="text-align:center;margin-top:6px"><div style="width:64px;height:64px;border-radius:20px;background:#2a6f5c;color:#fff;display:flex;align-items:center;justify-content:center;font-size:34px;margin:0 auto 6px">✓</div><h2 style="margin:6px 0">فعّل اشتراكك مدى الحياة مجانًا</h2><p class="sub">كل مميزات فلوسي Pro مفتوحة على حسابك — من غير إعلانات ومن غير حدود، وبدون أي دفع.</p></section>
+  ${on ? `<div class="card" style="border-color:#7bbf9a;background:#f2faf5"><div class="row"><div style="font-size:24px;color:#2a6f5c">✓</div><div style="flex:1"><b style="font-size:14px">اشتراكك مفعّل مدى الحياة</b><div class="sub" style="font-size:13px">كل المميزات مفتوحة على حسابك دلوقتي.</div></div></div><a class="btn" href="#home" style="display:block;text-align:center;text-decoration:none;margin-top:10px">يلا نبدأ</a></div>`
+    : `<div class="card"><div style="font-size:13.5px;line-height:2"><b style="color:#2a6f5c">✓</b> تقارير متقدمة وتصدير PDF<br><b style="color:#2a6f5c">✓</b> محافظ وميزانيات بلا حدود<br><b style="color:#2a6f5c">✓</b> ديون وجمعيات بلا حدود<br><b style="color:#2a6f5c">✓</b> من غير إعلانات خالص</div></div>
+  ${user ? `<button class="btn" id="ltgo" type="button" style="width:100%;min-height:50px;font-size:16px">تفعيل مدى الحياة</button>` : `<button class="btn" id="ltup" type="button" style="width:100%;min-height:50px;font-size:16px">اعمل حساب وفعّلها</button><p class="sub" style="font-size:13px;text-align:center;margin-top:6px">التفعيل بيتحفظ على حسابك، فمحتاج حساب الأول.</p>`}
+  <div class="card"><b style="font-size:14px">معاك كود اشتراك؟</b><div class="sub" style="font-size:13px;margin:2px 0 8px">اكتب الكود واتفعّل على طول.</div><input id="ltcode" type="text" placeholder="اكتب الكود" autocomplete="off" dir="ltr" style="text-transform:uppercase"><div class="srow2" style="margin-top:8px"><button class="btn sec" id="ltuse" type="button">تفعيل بالكود</button></div><p class="sub bad" id="ltmsg" style="min-height:18px">${esc(lifeMsg)}</p></div>
+  <a class="btn ghost" href="#home" style="display:block;text-align:center;text-decoration:none;margin-top:10px">مش دلوقتي</a>`}`);
+  const g = $('#ltgo'); if (g) g.onclick = () => lifeActivate('');
+  const u = $('#ltup'); if (u) u.onclick = () => { authMode = 'up'; authWanted = true; render(); };
+  const b = $('#ltuse'); if (b) b.onclick = () => lifeActivate(($('#ltcode') || {}).value || '');
+}
+function lifeActivate(code) {
+  const msg = (t) => { lifeMsg = t; const m = $('#ltmsg'); if (m) m.textContent = t; };
+  if (!user) { toast('اعمل حساب الأول عشان التفعيل يتحفظ.'); return; }
+  if (lifeOn()) { toast('اشتراكك مفعّل بالفعل ✓'); location.hash = '#settings'; return; }
+  const c = String(code || '').trim().toUpperCase();
+  let extra = {};
+  if (c) {
+    const list = String((cfg && cfg.ltc) || '').split(',').map((x) => x.trim().toUpperCase()).filter(Boolean);
+    if (!list.length) { msg('الكود مش مقبول دلوقتي — استخدم «تفعيل مدى الحياة» فوق.'); return; }
+    if (!list.includes(c)) { msg('الكود مش صح. اتأكد منه وجرب تاني.'); return; }
+    extra = { ltc: c };
+  }
+  const next = { ...mainStore, lt: Date.now(), ltSeen: 1, ...extra };
+  mainStore = next; if (aw === 'main') store = next;
+  commit(['main']).then((ok) => {
+    if (ok === false) { msg('مقدرناش نفعّل دلوقتي. اتأكد من النت وجرب تاني.'); return; }
+    lifeMsg = ''; toast('اتفعّل اشتراكك مدى الحياة ✓');
+    location.hash = '#settings';
+  }).catch(() => msg('مقدرش يفعّل دلوقتي. جرب تاني.'));
 }
 let presT = null;
 function startPresence(u) {
@@ -1185,8 +1222,9 @@ function shell(body) {
   const na = ntAlerts().length, ini = esc(String(user ? (user.displayName || user.email || 'ف') : 'ض').trim().charAt(0).toUpperCase()), ish = tab === 'home';
   const mname0 = mname(THIS);
   const wAll = [{ id: 'main', n: wl.n }, ...wl.x];
+  const lifeBadge = lifeOn() ? '<span style="display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:700;line-height:1;padding:4px 9px;border-radius:999px;background:var(--tealbg);color:var(--teald);white-space:nowrap">مدى الحياة ✓</span>' : '';
   const wchip = `<span class="hxw${wdd ? ' op' : ''}"><button class="hxp" id="wchip" type="button" aria-haspopup="menu" aria-expanded="${wdd}">${esc(curName())} ${wdd ? '▴' : '▾'}</button>${wdd ? `<div class="wdd" role="menu">${wAll.map((w) => `<button class="wdi${w.id === aw ? ' cur' : ''}" type="button" role="menuitem" data-wd="${w.id}"><span>${esc(w.n)}</span>${w.id === aw ? '<i>✓</i>' : ''}</button>`).join('')}${wl.x.length < 4 ? '<a class="wdi wnew" href="#wallets" role="menuitem"><span>+ إنشاء محفظة</span></a>' : ''}<a class="wdi wmg" href="#wallets"><span>إدارة المحافظ</span><small>›</small></a></div>` : ''}</span>`;
-  const hero = ish ? (s.total > 0 ? `<div class="hx"><div class="hxm"><span>${mname0}</span>${wchip}</div><div class="hxb ${s.left < 0 ? 'neg' : ''}">${fmt(s.left)}</div><div class="hxm"><small>المتبقي</small><span><i class="hxd"></i><span id="status">${esc(syncState)}</span></span></div></div>` : `<div class="hx"><div class="hxm"><span>${mname0}</span>${wchip}</div><div class="hxb" style="font-size:20px">ابدأ بدخلك الشهري</div><div class="hxm"><a class="btn sec" href="#settings" style="padding:8px 16px;min-height:0">اكتب دخلك</a><span><i class="hxd"></i><span id="status">${esc(syncState)}</span></span></div></div>`) : '';
+  const hero = ish ? (s.total > 0 ? `<div class="hx"><div class="hxm"><span>${mname0}</span><span style="display:inline-flex;align-items:center;gap:6px">${wchip}${lifeBadge}</span></div><div class="hxb ${s.left < 0 ? 'neg' : ''}">${fmt(s.left)}</div><div class="hxm"><small>المتبقي</small><span><i class="hxd"></i><span id="status">${esc(syncState)}</span></span></div></div>` : `<div class="hx"><div class="hxm"><span>${mname0}</span><span style="display:inline-flex;align-items:center;gap:6px">${wchip}${lifeBadge}</span></div><div class="hxb" style="font-size:20px">ابدأ بدخلك الشهري</div><div class="hxm"><a class="btn sec" href="#settings" style="padding:8px 16px;min-height:0">اكتب دخلك</a><span><i class="hxd"></i><span id="status">${esc(syncState)}</span></span></div></div>`) : '';
   const wscrim = wdd ? '<div class="sdscrim" id="wdsc"></div>' : '';
   const menu = wscrim + (acctOpen ? `<div class="sdscrim" id="acsc"></div><div class="acm" role="menu"><div class="acr"><b>${user ? esc(user.email) : 'وضع التجربة'}</b><small>${user ? 'حسابك' : 'بياناتك على جهازك بس'}</small></div><a class="acr" href="#wallets"><span>المحافظ (${esc(curName())})</span><small>›</small></a><a class="acr" href="#sources"><span>مصادر الفلوس</span><small>›</small></a><a class="acr" href="#salary"><span>المرتب</span><small>›</small></a><a class="acr" href="#settings"><span>الإعدادات</span><small>›</small></a>${(!installedMode() && !/iP(hone|ad|od)/.test(navigator.userAgent)) ? '<a class="acr" href="apk.html"><span>تحميل التطبيق (APK)</span><small>›</small></a>' : ''}<div class="acr acl"><a href="about.html">من نحن</a><a href="blog.html">مقالات</a><a href="privacy.html">الخصوصية</a><a href="terms.html">الشروط</a><a href="refund.html">الاسترجاع</a><a href="contact.html">تواصل معنا</a></div>${user ? '<a class="acr" href="delete-account.html"><span>حذف الحساب والبيانات</span><small>›</small></a><button class="acr acx" id="out" type="button">' + ic('logout') + '<span>تسجيل الخروج</span></button>' : '<button class="acr acx" data-gup type="button"><span>إنشاء حساب</span></button>'}</div>` : '');
   app.innerHTML = `<style>.hxw{position:relative;display:inline-block}.hxw.op{z-index:72}.wdd{position:absolute;top:calc(100% + 6px);left:0;right:auto;min-width:190px;max-width:70vw;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,.22);padding:4px 12px;z-index:72}.wdi{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;padding:11px 0;border:0;border-bottom:1px solid var(--line);background:none;font-family:inherit;font-size:15px;color:var(--ink);text-decoration:none;text-align:start;cursor:pointer}.wdi:last-child{border-bottom:0}.wdi.cur{font-weight:800;color:#2a7a66}.wdi i{font-style:normal}.wdi.wnew{color:#2a7a66;font-weight:700}.wdi.wmg{color:var(--ink2);font-size:13px}.ntt{display:block;margin-top:4px;color:var(--ink2);font-size:13px}.hd{display:flex;align-items:center;justify-content:space-between;padding:6px 0 10px}.brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:22px}.brand img{width:30px;height:30px;border-radius:9px}.brand small{display:block;font-size:13px;font-weight:600;color:var(--ink2)}.acts{display:flex;gap:10px;align-items:center}.ib{position:relative;width:40px;height:40px;border-radius:50%;background:var(--card);border:1px solid var(--line);display:grid;place-items:center;color:var(--ink);text-decoration:none;font-family:inherit;padding:0;cursor:pointer}.ib b{position:absolute;top:-3px;inset-inline-start:-3px;min-width:18px;height:18px;border-radius:9px;background:#d33a45;color:#fff;font-size:13px;display:grid;place-items:center}.ib.av{background:#2a7a66;color:#fff;font-weight:700;font-size:17px;border:0}.hx{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 16px;margin:2px 0 12px}.hx small{color:var(--ink2)}.hxb{font-size:34px;font-weight:800;margin:2px 0}.hxb.neg{color:#d33a45}.hxm{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--ink2)}.hxp{padding:5px 12px;border-radius:999px;background:rgba(115,168,154,.2);font-size:13px;font-weight:600;color:var(--ink);text-decoration:none}.hxd{display:inline-block;width:8px;height:8px;border-radius:50%;background:#4f9a88;margin-inline-end:5px}.sdscrim{position:fixed;inset:0;background:rgba(20,28,25,.24);z-index:70}.acm{position:fixed;top:64px;inset-inline-start:16px;width:min(300px,calc(100vw - 32px));z-index:71;background:var(--card);border-radius:18px;box-shadow:0 12px 34px rgba(0,0,0,.22);padding:4px 14px}.acr{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 0;border:0;border-bottom:1px solid var(--line);background:none;font-family:inherit;font-size:15px;color:var(--ink);text-decoration:none;width:100%;text-align:start}.acr small{color:var(--ink2)}.acr b{font-size:13px;word-break:break-all}.acl{flex-wrap:wrap;justify-content:flex-start;gap:6px 12px;font-size:13px}.acl a{color:var(--ink2)}.acx{color:#d33a45;border:0;justify-content:flex-start;gap:8px;cursor:pointer}</style><div class="wrap"><div class="hd"><div class="brand"><img src="icon.png" alt="">${ish ? '<span>فلوسي</span>' : `<span>فلوسي<small>${esc(curName())}</small></span>`}</div><div class="acts"><a class="ib" href="#nt" aria-label="تنبيهات"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 17h12l-1.5-2V10a4.5 4.5 0 0 0-9 0v5zM10 20h4"/></svg>${na ? `<b>${na}</b>` : ''}</a><button class="ib av" id="acbtn" type="button" aria-label="حسابك">${ini}</button></div></div>${hero}${subBar()}${body}</div>
@@ -1434,7 +1472,7 @@ function addEntry(p) {
   save({ ...store, e: [...store.e, e], nx: store.nx + 1, fl: e.fa || store.fl });
 }
 const LOADER = (l) => '<div class="boot"><svg class="wl" viewBox="0 0 120 110" width="132" height="121" aria-hidden="true"><defs><clipPath id="wlc"><rect x="14" y="44" width="92" height="56" rx="12"/></clipPath></defs><g class="coin c1"><circle cx="46" cy="0" r="9"/><text x="46" y="4" text-anchor="middle">£</text></g><g class="coin c2"><circle cx="64" cy="0" r="9"/><text x="64" y="4" text-anchor="middle">£</text></g><g class="coin c3"><circle cx="82" cy="0" r="9"/><text x="82" y="4" text-anchor="middle">£</text></g><rect class="wb" x="14" y="44" width="92" height="56" rx="12"/><g clip-path="url(#wlc)"><rect class="wf" x="14" y="44" width="92" height="56"/></g><path class="wfl" d="M14 56 Q14 44 26 44 H94 Q106 44 106 56" fill="none"/><rect class="wt" x="78" y="62" width="34" height="22" rx="8"/><circle class="wd" cx="92" cy="73" r="3.5"/></svg><p class="bl">'+l+'</p></div>';
-const VER = '0.1.28';
+const VER = '0.1.29';
 try { const st = document.createElement('style'); st.textContent = '.qsc{border-style:dashed!important;color:var(--ink)}.qsbox{margin:8px 0;padding:10px;border:1px dashed var(--line,#bbb);border-radius:14px;background:var(--card)}.qsbox input{margin-bottom:8px}.srcwarn{margin:8px 0;padding:9px 12px;border-radius:12px;background:rgba(224,160,40,.16);color:var(--ink);font-size:13px;line-height:1.6}'; document.head.appendChild(st); } catch (e) {}
 
 const LOADLINES = ["فلوسك في أمان، لحظة ونرتّبها لك 💚","كل جنيه بيتحسب.. ثواني ونبدأ","بنجهّز محفظتك، ثواني وتبقى جاهزة","خطوة صغيرة النهارده، راحة بالك بكرة"];
@@ -2408,6 +2446,7 @@ function settingsView() {
   ${store.qk.length ? store.qk.map((q) => `<div class="row"><div><b>${esc(q.l)} · ${fmt(q.a)}</b><small>${catLabel(q.c)}</small></div><button class="btn ghost" data-qkdel="${q.i}" type="button">حذف</button></div>`).join('') : '<p class="sub" style="font-size:13px">من الرئيسية اكتب مبلغ واسم واضغط «احفظه كزر سريع».</p>'}</section>
   <div class="ps m">${pushSection()}</div>
   ${lockHtml()}
+  <section class="ps m"><p class="eyebrow">اشتراكك</p><h2>${lifeOn() ? 'مدى الحياة ✓' : 'فلوسي Pro'}</h2>${lifeOn() ? '<p class="sub" style="font-size:13px">اشتراكك مفعّل مدى الحياة — كل المميزات مفتوحة ومن غير إعلانات.</p>' : '<p class="sub" style="font-size:13px">فعّل اشتراكك مدى الحياة مجانًا وافتح كل المميزات.</p><a class="btn" href="#life" style="display:block;text-align:center;text-decoration:none">فعّل مدى الحياة</a>'}</section>
   <section class="ps m"><p class="eyebrow">الشكل</p><h2>الوضع الليلي</h2>${chipsHtml('th', [['auto', 'تلقائي'], ['light', 'فاتح'], ['dark', 'ليلي']], store.th)}</section>
   <section class="ps m"><p class="eyebrow">الشكل</p><h2>شكل الأرقام</h2><p class="sub" style="font-size:13px">ده بيغيّر شكل الأرقام في الشاشات بس. المبالغ والحركات زي ما هي.</p>${chipsHtml('num', [['en', '1234'], ['ar', '١٢٣٤']], store.num || 'en')}</section>
   <section class="ps m"><p class="eyebrow">على موبايلك</p><h2>ثبّت فلوسي كتطبيق</h2>
@@ -2798,10 +2837,11 @@ function render() {
   if (!user && !(guest && !authWanted)) { sh = null; drawSheet(); authView(); const gc = $('.a2-card'); if (gc && guest) { const b = document.createElement('p'); b.style.cssText = 'text-align:center;margin:16px 0 0'; b.innerHTML = '<button class="btn sec" id="gback" type="button" style="min-height:44px">كمّل من غير حساب</button>'; gc.after(b); $('#gback').onclick = () => { authWanted = false; render(); }; } return; }
   guestImport(); if (!user) setTimeout(maybeTour, 0);
   if (!loaded) { if (!$('.boot')) app.innerHTML = LOADER(LOADLINES[Math.floor(Math.random() * LOADLINES.length)]); return; }
+  if (user && !lifeOn() && !store.ltSeen && !lifeShown) { lifeShown = true; mainStore = { ...mainStore, ltSeen: 1 }; if (aw === 'main') store = mainStore; commit(['main']); if (tab !== 'life') { location.hash = '#life'; return; } }
   if (tab === 'shared') { location.hash = '#debts'; return; }
   if (tab === 'setup:gm') { dform.w = 'gm'; location.hash = '#debts'; return; }
   if (tab === 'log') { rtab = 'moves'; location.hash = '#reports'; return; }
-  if (tab === 'nt') ntView(); else if (tab === 'budget') budgetView(); else if (tab === 'debts') debtsView(); else if (tab === 'wish') wishView(); else if (tab === 'reports') reportsView(); else if (tab === 'salary') salaryView(); else if (tab === 'wallets') walletsView(); else if (tab === 'sources') sourcesView(); else if (tab === 'pro') proView(); else if (tab === 'admin' && isAdm) adminView(); else if (tab === 'feedback') feedbackView(); else if (tab === 'settings' || tab.startsWith('setup')) settingsView(); else homeView();
+  if (tab === 'nt') ntView(); else if (tab === 'budget') budgetView(); else if (tab === 'debts') debtsView(); else if (tab === 'wish') wishView(); else if (tab === 'reports') reportsView(); else if (tab === 'salary') salaryView(); else if (tab === 'wallets') walletsView(); else if (tab === 'sources') sourcesView(); else if (tab === 'pro') proView(); else if (tab === 'life') lifeView(); else if (tab === 'admin' && isAdm) adminView(); else if (tab === 'feedback') feedbackView(); else if (tab === 'settings' || tab.startsWith('setup')) settingsView(); else homeView();
   syncLayers();
   if (loaded && Date.now() - ntLast > 60000) { ntLast = Date.now(); ntPushOut(); }
   try { applyDigits(); } catch (e) {}
