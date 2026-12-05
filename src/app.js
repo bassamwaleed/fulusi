@@ -1,6 +1,11 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, connectAuthEmulator, sendPasswordResetEmail, GoogleAuthProvider, signInWithPopup, sendEmailVerification, deleteUser, reauthenticateWithCredential, reauthenticateWithPopup, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { initializeFirestore, persistentLocalCache, doc, onSnapshot, setDoc, getDoc, getDocFromServer, getDocs, collection, updateDoc, deleteField, serverTimestamp, arrayUnion, arrayRemove, query, where, deleteDoc, writeBatch, increment, runTransaction, connectFirestoreEmulator, waitForPendingWrites } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { esc, ntok, fmt, digits, num, mkey, mname } from './lib/format.js';
+import { DCSS } from './lib/sheet-css.js';
+import { IC } from './lib/icons.js';
+import { parseBankSms } from './lib/sms.js';
+import { GK, gFmt, cairoT, goldGrams, goldWhen, goldPricesHtml, zakatCalc } from './lib/gold.js';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyApIW9dDX5_Udn39E0OvF5CCzUicT4dUtI',
@@ -40,21 +45,13 @@ const rowIc = (x) => { if (x.k === 'i') return 'in'; const b = subOf(x); return 
 const EMPTY = () => ({ inc: 0, gn: '', gt: 0, np: 50, sp: 20, e: [], nx: 1, bg: {}, sbg: {}, rc: [], gl: [], qk: [], db: [], gm: [], wl: [], bk: {}, sc: [], cc: [], ic: [], ro: true, th: 'auto', num: 'en', adU: 0, adF: null, fa: [{ i: 1, n: 'كاش', t: 'cash', b: 0 }], tf: [], fl: 0, fi: 0, sal: null, salm: {}, lt: 0, ltSeen: 0, ltc: '' });
 const $ = (s, r = document) => r.querySelector(s);
 const app = $('#app');
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const ntok = (s) => (s.charCodeAt(0) === 45 ? '\u2066' + s + '\u2069' : s);
-const fmt = (n) => ntok(Math.round(n).toLocaleString('en-US')) + ' ج';
-const digits = (s) => String(s).replace(/[٠-٩]/g, (c) => '٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[٫,]/g, '.');
-const num = (s) => { const v = parseFloat(digits(s)); return Number.isFinite(v) && v > 0 ? v : 0; };
 const bOf = (c) => (store && store.bk && store.bk[c]) || (CATS.find((x) => x.v === c) || {}).b;
 const incSrc = (x) => ((store && store.ic) || []).find((i) => i.v === x.c);
 const rowT = (x) => x.k === 'i' ? [incSrc(x) ? incSrc(x).l : '', x.n, x.nt].filter(Boolean).map(esc).join(' · ') || 'دخل إضافي' : esc(catLabel(x.c)) + (subOf(x) ? ' › ' + esc(subOf(x).l) : '') + (x.n ? ' · ' + esc(x.n) : '') + (x.nt ? ' · ' + esc(x.nt) : '');
 const hlQ = (t, q) => { const nq = esc(q); return nq ? t.split(nq).join('<mark class="hl">' + nq + '</mark>') : t; };
 const catLabel = (c) => (CATS.find((x) => x.v === c) || { l: 'دخل إضافي' }).l;
-const mkey = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
 let now = new Date(); let THIS = mkey(now);
 const refreshClock = () => { const t = new Date(); if (t.getDate() !== now.getDate() || mkey(t) !== THIS) { now = t; THIS = mkey(t); } };
-const mname = (m) => new Date(m + '-01T12:00:00').toLocaleDateString('ar-EG-u-nu-latn', { month: 'long', year: 'numeric' });
-
 let wdd = false;
 let mainStore = EMPTY(), wl = { n: 'محفظتي', x: [] }, aw = 'main';
 let guest = false, authWanted = false, user = null, store = EMPTY(), tab = location.hash.replace('#', '') || 'home', viewMonth = THIS;
@@ -451,7 +448,6 @@ async function pushOff() {
 }
 
 // ---- gold ----
-const GK = [24, 21, 18];
 let goldP = null, goldErr = false, goldBusy = false, goldTry = 0;
 try { goldP = JSON.parse(localStorage.getItem('fulusi_gold') || 'null'); } catch (e) {}
 const med = (a) => { const v = a.filter((x) => x > 0).sort((x, y) => x - y); if (!v.length) return 0; const m = v.length >> 1; return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2; };
@@ -466,43 +462,18 @@ async function loadGold(force) {
   } catch (e) { goldErr = true; }
   goldBusy = false; if (tab === 'setup:gd') { if ($('#gprices')) paintGold(); else render(); }
 }
-const gFmt = (n) => Math.round(n).toLocaleString('en-US') + ' ج';
-function goldGrams() { try { return JSON.parse(localStorage.getItem('fulusi_gg') || '{}'); } catch (e) { return {}; } }
-function paintGold() { const a = $('#gprices'); if (a) a.innerHTML = goldPricesHtml(); const z = $('#zres'); if (z) z.innerHTML = zakatCalc(); }
+function paintGold() { const a = $('#gprices'); if (a) a.innerHTML = goldPricesHtml(goldP, goldErr, goldBusy); const z = $('#zres'); if (z) z.innerHTML = zakatCalc(goldP); }
 let goldTimer = null;
 function goldTick() { if (tab !== 'setup:gd') { clearInterval(goldTimer); goldTimer = null; return; } loadGold(true); }
-const cairoT = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleTimeString('ar-EG-u-nu-latn', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit' }); };
-function zakatCalc() {
-  const g = goldGrams(), kind = localStorage.getItem('fulusi_gk') || 'save'; if (!goldP) return '<p class="sub">استنى الأسعار تتحمل.</p>';
-  let eq = 0, val = 0; GK.forEach((k) => { const w = num(g[k] || ''); eq += w * k / 21; val += w * goldP.p[k].b; });
-  if (!eq) return '<p class="sub" style="font-size:13px">اكتب وزن دهبك بالجرام (اللي تعرفه بس) وهتشوف قيمته وتقدير الزكاة.</p>';
-  const ok = eq >= 85;
-  const res = kind === 'wear' ? 'دهب للبس والزينة: على المختار للفتوى عند دار الإفتاء <b>مفيش زكاة</b> فيه حتى لو وصل النصاب. لو نيتك ادخار أو تجارة غيّر الاختيار فوق.'
-    : ok ? `تقدير: لو الدهب ادخار أو تجارة وعدّى عليه <b>سنة هجرية كاملة</b> وهو فوق النصاب، الزكاة حوالي <b>${gFmt(val * 0.025)}</b> (٢٫٥٪ من قيمته بسعر النهارده).`
-    : `تقدير: دهبك أقل من النصاب بحوالي ${(85 - eq).toFixed(1)} جرام عيار 21، فمفيش زكاة بالحساب ده.`;
-  return `<div class="card"><div><b>قيمة دهبك لو بعته (تقريبي):</b> ${gFmt(val)}</div><small class="sub">يعادل ${eq.toFixed(1)} جرام عيار 21 · النصاب عند دار الإفتاء 85 جرام عيار 21${eq >= 85 ? ' (وصلت له)' : ''}</small>
-  <p style="margin:10px 0 0">${res}</p></div>
-  <p class="sub" style="font-size:13px">ده تقدير حسابي مش فتوى لحالتك. الشرط: نصاب 85 جرام عيار 21 + مرور سنة هجرية كاملة، والنية (ادخار/تجارة أو زينة) هي اللي بتفرّق. المصدر: <a href="https://www.dar-alifta.org/ar/fatwa/details/20631" target="_blank" rel="noopener">فتوى دار الإفتاء المصرية رقم 20631 (أبريل 2024)</a>. الأفضل تسأل دار الإفتاء أو عالم موثوق لو الحالة مش واضحة.</p>`;
-}
-const GSRC = 'getdaleelak.com';
-try { const gs = document.createElement('style'); gs.textContent = '.gsk .skl{display:block;height:11px;border-radius:6px;background:var(--line,#e6e1d8);opacity:.7;animation:gsh 1.1s ease-in-out infinite}.gsk .skl2{width:70%;margin-top:5px}.gsk .skl3{width:56px;height:15px}@keyframes gsh{0%,100%{opacity:.35}50%{opacity:.8}}'; document.head.appendChild(gs); } catch (e) {}
-const goldWhen = () => { if (!goldP) return ''; const ag = Math.max(0, Math.round((Date.now() - goldP.t) / 60000)); const t = goldP.at ? cairoT(goldP.at) : cairoT(new Date(goldP.t).toISOString()); return (t ? t + ' · ' : '') + (ag < 1 ? 'دلوقتي' : 'من ' + ag + ' دقيقة'); };
-function goldPricesHtml() {
-  const rows = goldP ? GK.map((k) => `<div class="row"><div><b>عيار ${k}</b><small>بيشتروه منك ${gFmt(goldP.p[k].b)} · بتشتريه ${gFmt(goldP.p[k].s)}</small><small class="gsrc">المصدر: ${esc(GSRC)} · آخر تحديث ${esc(goldWhen())}</small></div><b>${gFmt(goldP.p[k].s)}</b></div>`).join('') : GK.map((k) => `<div class="row gsk"><div><b>عيار ${k}</b><small class="skl"></small><small class="skl skl2"></small></div><b class="skl skl3"></b></div>`).join('');
-  const ag = goldP ? Math.max(0, Math.round((Date.now() - goldP.t) / 60000)) : 0;
-  const src = goldP && goldP.at ? 'وقت بيانات المصدر: ' + cairoT(goldP.at) + ' · ' : '';
-  const note = goldErr ? (goldP ? 'مقدرتش أحدّث (النت أو المصدر). ' + src + 'آخر فحص نجح من ' + ag + ' دقيقة.' : 'مقدرتش أحمّل الأسعار دلوقتي. جرّب تاني بعدين.') : goldBusy ? (goldP ? 'بيحدّث...' : 'بجيب الأسعار من المصدر، ثواني...') : goldP ? src + 'آخر فحص من التطبيق ' + (ag < 1 ? 'دلوقتي' : 'من ' + ag + ' دقيقة') + ' (بيفحص كل 5 دقايق وانت فاتح الصفحة دي)' : '';
-  return `${rows}<p class="sub" style="font-size:13px">${note}${note ? ' · ' : ''}متوسط ${goldP ? goldP.p[24].n : 4} تجار في مصر، والسعر بدون مصنعية.</p>`;
-}
 function goldHtml() {
   const g = goldGrams(), kind = localStorage.getItem('fulusi_gk') || 'save';
-  return `<section class="ps p-gd"><p class="eyebrow">سعر الجرام النهارده</p><h2>الدهب</h2><div id="gprices">${goldPricesHtml()}</div>
+  return `<section class="ps p-gd"><p class="eyebrow">سعر الجرام النهارده</p><h2>الدهب</h2><div id="gprices">${goldPricesHtml(goldP, goldErr, goldBusy)}</div>
   <button class="btn sec" id="gdref" type="button">تحديث الأسعار</button>
   <p class="sub" style="font-size:13px">الأسعار من <a href="https://getdaleelak.com" target="_blank" rel="noopener">Daleelak (getdaleelak.com)</a>. استرشادي، والفرق عن محل الصاغة ممكن يبان.</p></section>
   <section class="ps p-gd"><p class="eyebrow">تقدير الزكاة</p><h2>الزكاة على دهبك</h2>
   <label>الدهب ده:</label>${chipsHtml('gk', [['save', 'ادخار أو تجارة'], ['wear', 'زينة للبس']], kind)}
   ${GK.map((k) => `<label for="gg${k}">جرامات عيار ${k}</label><input id="gg${k}" data-gg="${k}" type="text" inputmode="decimal" value="${esc(g[k] || '')}">`).join('')}
-  <div id="zres">${zakatCalc()}</div>
+  <div id="zres">${zakatCalc(goldP)}</div>
   <p class="sub" style="font-size:13px">الأوزان بتتحفظ على جهازك بس، ومبتتضافش لحساباتك.</p></section>`;
 }
 
@@ -866,47 +837,6 @@ const offNow = () => navigator.onLine === false;
 window.addEventListener('offline', () => { syncState = 'أوفلاين: بيتحفظ على جهازك'; paintStatus(); });
 window.addEventListener('online', () => { syncState = 'رجع النت، بيتزامن...'; paintStatus(); });
 
-const IC = {
-  home: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',
-  list: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
-  wallet: '<path d="M3 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 7l2-3h12"/><path d="M16 13h3"/>',
-  chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
-  sliders: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>',
-  food: '<path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 2-3 5-3 8h3v10"/>',
-  move: '<path d="M3 17h18M3 13l2-6h14l2 6v4H3z"/><circle cx="7.5" cy="17.5" r="1.5"/><circle cx="16.5" cy="17.5" r="1.5"/>',
-  bills: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
-  study: '<path d="M4 19V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2"/><path d="M4 19a2 2 0 0 0 2 2h13"/>',
-  fun: '<path d="M12 2l3 7 7 .5-5 5 1.5 7.5-6.5-4-6.5 4L7 14.5l-5-5L9 9z"/>',
-  jam: '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M15 15a5 5 0 0 1 6 5"/>',
-  other: '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',
-  save: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/>',
-  wifi: '<path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19" r="1"/>',
-  phone: '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
-  book: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5"/>',
-  car: '<path d="M3 17h18M5 17l1.5-6h11L19 17M7 17v2M17 17v2"/>',
-  cup: '<path d="M5 8h11v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 9h2a2 2 0 0 1 0 4h-2"/>',
-  bolt: '<path d="M13 2L5 14h6l-1 8 8-12h-6z"/>',
-  star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
-  drop: '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',
-  flame: '<path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z"/>',
-  bag: '<path d="M5 8h14l-1 12H6zM9 8a3 3 0 0 1 6 0"/>',
-  heart: '<path d="M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.5A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11z"/>',
-  film: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 5v14M16 5v14M3 12h18"/>',
-  gift: '<rect x="3" y="8" width="18" height="4"/><path d="M5 12v8h14v-8M12 8v12M12 8c-3 0-4-4-1-4s1 4 1 4zm0 0c3 0 4-4 1-4s-1 4-1 4z"/>',
-  wrench: '<path d="M14 6a4 4 0 0 0 5 5l-9 9a2.1 2.1 0 0 1-3-3l9-9a4 4 0 0 0-2-2z"/>',
-  tag: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1"/>',
-  pers: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
-  in: '<path d="M12 4v14M6 12l6 6 6-6"/>',
-  print: '<path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M7 14h10v7H7z"/>',
-  close: '<path d="M6 6l12 12M18 6L6 18"/>',
-  clip: '<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v3H9zM9 12h6M9 16h4"/>',
-  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
-  chev: '<path d="M15 6l-6 6 6 6"/>',
-  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
-  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>',
-  logout: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11"/>'
-};
 const ic = (n) => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n] || (/^cx/.test(n) ? IC.tag : IC.other)}</svg>`;
 let toastT = null;
 function toast(t) { const el = $('#toast'); if (!el) return; el.textContent = t; el.className = 'toast show'; clearTimeout(toastT); toastT = setTimeout(() => { el.className = 'toast'; }, 3200); }
@@ -958,52 +888,8 @@ function smsGate() { /* Pro hook: return {ok:false, why:'...'} here later. Curre
 }
 function smsCount() { try { const m = ymd(new Date()).slice(0, 7); const o = JSON.parse(localStorage.getItem('fulusi.smsn') || '{}'); localStorage.setItem('fulusi.smsn', JSON.stringify({ m, n: (o.m === m ? o.n || 0 : 0) + 1 })); } catch (e) {} }
 const SMS_MON = { يناير: 1, فبراير: 2, مارس: 3, ابريل: 4, أبريل: 4, إبريل: 4, مايو: 5, يونيو: 6, يوليو: 7, اغسطس: 8, أغسطس: 8, سبتمبر: 9, اكتوبر: 10, أكتوبر: 10, نوفمبر: 11, ديسمبر: 12, jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12 };
-function smsNum(s) {
-  s = String(s).trim(); if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) s = s.replace(/,/g, ''); else if (/^\d+,\d{1,2}$/.test(s)) s = s.replace(',', '.'); else s = s.replace(/,/g, '');
-  const v = parseFloat(s); return Number.isFinite(v) && v > 0 && v < 1e9 ? Math.round(v * 100) / 100 : 0;
-}
-function smsDate(t) {
-  const now = new Date(); const ok = (y, m, d) => { if (y < 100) y += 2000; const dt = new Date(y, m - 1, d, 12); if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d || y < 2020) return null; if (dt > new Date(now.getTime() + 864e5)) return null; return { s: ymd(dt), span: 0 }; };
-  let m;
-  if ((m = t.match(/(?<![\d.\/-])(20\d{2})[-\/.](\d{1,2})[-\/.](\d{1,2})(?![\d])/))) { const r = ok(+m[1], +m[2], +m[3]); if (r) return { s: r.s, raw: m[0] }; }
-  if ((m = t.match(/(?<![\d.\/-])(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4}|\d{2})(?![\d])/))) { const r = ok(+m[3], +m[2], +m[1]); if (r) return { s: r.s, raw: m[0] }; }
-  if ((m = t.match(/(?<![\d.\/-])(\d{1,2})[\s-]+([A-Za-z\u0621-\u064a]{3,9})\.?,?[\s-]+(\d{4}|\d{2})(?![\d])/))) { const mo = SMS_MON[m[2].toLowerCase()] || SMS_MON[m[2].toLowerCase().slice(0, 3)]; if (mo) { const r = ok(+m[3], mo, +m[1]); if (r) return { s: r.s, raw: m[0] }; } }
-  if ((m = t.match(/(?<![\d.\/-])(\d{1,2})\/(\d{1,2})(?![\d\/.:])/))) { let y = now.getFullYear(); let r = ok(y, +m[2], +m[1]); if (!r) r = ok(y - 1, +m[2], +m[1]); if (r) return { s: r.s, raw: m[0] }; }
-  return null;
-}
 const SMS_BR = [['food', 'carrefour|كارفور|spinneys|سبينيس|metro|مترو ماركت|seoudi|سعودي|خير زمان|kheir zaman|hyper|هايبر|talabat|طلبات|breadfast|بريد فاست|mcdonald|ماك|kfc|كنتاكي|elmenus|المنيو|starbucks|ستاربكس|cilantro|سيلانترو|costa|كوستا|dunkin|pizza|بيتزا|restaurant|مطعم|cafe|كافيه|bim|بيم|oscar|اوسكار|gourmet|جورميه'], ['move', 'uber|اوبر|careem|كريم|swvl|سويفل|indrive|inDrive|total|توتال|mobil|موبيل|wataniya|وطنيه|chillout|شيل اوت|cooperation|تعاون|ola|bus|petrol|بنزين|gas station|محطه'], ['bills', 'vodafone|فودافون|orange|اورنج|etisalat|اتصالات|telecom|المصريه للاتصالات|we |electric|كهرباء|gas|غاز|water|مياه|fawry|فوري|internet|انترنت'], ['fun', 'netflix|نتفليكس|shahid|شاهد|spotify|سبوتيفاي|cinema|سينما|vox|فوكس|playstation|steam|anghami|انغامي|youtube'], ['pers', 'pharmacy|صيدليه|seif|سيف|el ezaby|العزبي|ezaby|hospital|مستشفي|clinic|عياده|lab|معمل|zara|زارا|h&m|defacto|ديفاكتو|lc waikiki|nike|adidas|gym|جيم'], ['study', 'course|كورس|udemy|school|مدرسه|university|جامعه|book|كتب']];
 function smsCat(m) { const t = String(m || '').toLowerCase().replace(/[إأآ]/g, 'ا'); if (!t) return ''; for (const [c, re] of SMS_BR) if (new RegExp('(^|[^a-z])(' + re.toLowerCase() + ')', 'i').test(t)) return c; return ''; }
-function parseBankSms(raw) {
-  let t = String(raw || '').replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069\u061c\ufeff\u0640]/g, '').replace(/[\u00a0\u2009\u202f]/g, ' ')
-    .replace(/[٠-٩]/g, (c) => '٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[۰-۹]/g, (c) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/٬/g, ',').replace(/٫/g, '.').replace(/[إأآ]/g, 'ا').replace(/\s+/g, ' ').trim();
-  if (t.length < 8 || !/\d/.test(t)) return { ok: false };
-  if (/(usd|eur|gbp|sar|aed|\$|€|£|دولار|يورو|ريال|درهم)/i.test(t) && !/(egp|l\.?e\b|جنيه|ج\.م|جم)/i.test(t)) return { ok: false, why: 'cur' };
-  const dt = smsDate(t); let body = t; if (dt) body = body.replace(dt.raw, ' ');
-  body = body.replace(/\b\d{1,2}:\d{2}(:\d{2})?\s*(am|pm|ص|م)?\b/gi, ' ');
-  const N = '(\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?|\\d+(?:[.,]\\d{1,2})?)', CUR = '(?:egp|l\\.?e\\.?|جنيه(?:ا|ات)?|ج\\.?م\\.?|جم)';
-  const cands = []; let m; const reA = new RegExp('(?:' + CUR + '\\s*' + N + '(?![\\d])|' + N + '\\s*' + CUR + '(?![a-z\\u0621-\\u064a]))', 'gi');
-  while ((m = reA.exec(body))) cands.push({ v: smsNum(m[1] || m[2]), at: m.index, txt: m[0] });
-  if (!cands.length) { const reB = new RegExp('(?:بمبلغ|مبلغ|قيمه|قيمة|amount|amt|of)\\s*[:\\-]?\\s*' + N, 'gi'); while ((m = reB.exec(body))) cands.push({ v: smsNum(m[1]), at: m.index, txt: m[0] }); }
-  const good = cands.filter((c) => c.v > 0 && !/(balance|bal\b|avail|رصيد|الرصيد|المتاح|متاح|limit|حد)/i.test(body.slice(Math.max(0, c.at - 28), c.at + 2)) && !/(fee|fees|commission|رسوم|عموله|مصاريف)/i.test(body.slice(Math.max(0, c.at - 16), c.at + 2)));
-  const amtC = good[0]; if (!amtC) return { ok: false };
-  const lc = body.toLowerCase();
-  if (/(محفظتك|محافظك|حساب اخر لك|حسابك الاخر|بين حساباتك|تحويل داخلي|بين حسابينك|to your (own )?(wallet|account)|between your (own )?(accounts|wallets)|own account|internal transfer|self transfer)/i.test(lc)) return { ok: false, why: 'own' };
-  const reI = /(received|credited|credit of|deposit|deposited|salary|refund|incoming|ايداع|اضافه|اضافة|استلمت|استلام|استلم|وصلك|وصلتك|تم اضافه|تحويل وارد|مرتب|استرداد|حولك|تحويل من|محول اليك|you got|has been added|added to)/i;
-  const reO = /(purchase|spent|debited|debit|withdrawal|withdrawn|paid|payment|pos\b|you sent|sent|transfer to|transferred|bill|خصم|سحب|شراء|دفع|دفعت|سداد|سددت|حولت|تم تحويل|تحويل صادر|تحويل الي|تحويل الى|محول الي|فاتوره|مشتريات|عمليه)/i;
-  const iI = lc.search(reI), iO = lc.search(reO); let kind = '';
-  if (iI < 0 && iO < 0) return { ok: false }; else if (iO < 0) kind = 'i'; else if (iI < 0) kind = 'o'; else kind = iI < iO ? 'i' : 'o';
-  if (/(تحويل من|from)/i.test(lc) && /(received|استلمت|وصلك|وارد|credited)/i.test(lc)) kind = 'i';
-  const stop = '(?=\\s+(?:on|at|ref|using|via|card|bal|balance|avail|date|time|from|to|is|has|was|for|with|approved|successful|completed|successfully)\\b|\\s+(?:بتاريخ|يوم|الساعه|رصيد|الرصيد|عبر|بطاقه|كارت|برقم|رقم|عن|في|بمبلغ|بقيمه|مبلغ|تم|و)\\s|[.;,\\n،]|\\s*\\d{1,2}[\\/.-]\\d|\\s*$)';
-  const preO = '(?:at|to|لدى|لدي|الى|الي|عند|المستفيد|beneficiary|merchant|payee|تاجر|لصالح)', preI = '(?:from|من|المرسل|sender|by)';
-  const reM = new RegExp('(?:^|[\\s:])' + (kind === 'i' ? preI : preO) + '\\s*[:\\-]?\\s+([^.;\\n،]{2,60}?)' + stop, 'gi');
-  let merch = ''; const bad = /^(card|account|acct|your|my|a\/c|حساب|بطاقه|كارت|الحساب|رصيد|egp|le|جنيه|\d{1,3}(,\d{3})*(\.\d+)?$)/i;
-  while ((m = reM.exec(body))) { const c = m[1].trim().replace(/^(the|ال)\s+/i, ''); if (c && !bad.test(c) && !/^[\d*x\s-]+$/i.test(c) && !/(card|account|بطاقه|حساب)\s*(ending|no|رقم|\*|\d)/i.test(c)) { merch = c; break; } }
-  let tr = /(transfer|instapay|انستا|تحويل|حولت|حولك|vodafone cash|فودافون كاش)/i.test(lc);
-  merch = merch.replace(/[^\w\u0621-\u064a \-&'.]/g, '').replace(/\s+/g, ' ').trim().slice(0, 30);
-  merch = merch.replace(/\d[\d\s*xX-]{4,}/g, ' ').replace(/\s+/g, ' ').trim();
-  const bank = (lc.match(/(cib|banque misr|بنك مصر|nbe|الاهلي|الأهلي|instapay|انستاباي|vodafone cash|فودافون كاش|meeza|ميزه|qnb|hsbc|alex ?bank|aaib|fawry|فوري|orange cash|اورنج كاش|etisalat cash|اتصالات كاش)/i) || [])[1] || '';
-  return { ok: true, kind, amt: amtC.v, merchant: merch, date: dt ? dt.s : '', transfer: tr, bank };
-}
 function smsHtml() {
   if (!smsOn() || !sh || sh.wg) return '';
   const ban = sh.sms ? `<div class="qpv" style="margin:6px 0"><b>جاية من رسالة البنك.</b> راجع البيانات وأكّد قبل التسجيل. النوع والفئة مقترحين وتقدر تعدّلهم.${(sh.smsw || []).map((w) => '<br>• ' + esc(w)).join('')}</div>` : '';
@@ -1750,7 +1636,6 @@ let dty = '', dcgf = '', dcgNew = '', dKeep = {};
 const DFORM_IDS = ['dp', 'dt', 'dm', 'dd', 'dsd', 'ded', 'dn', 'dld'];
 const dFormSnap = () => { const o = {}; DFORM_IDS.forEach((id) => { const el = $('#' + id); if (el) o[id] = el.value; }); return o; };
 const dFormRestore = (o) => { DFORM_IDS.forEach((id) => { const el = $('#' + id); if (el && o[id] !== undefined) el.value = o[id]; }); };
-const DCSS = '<style>.dcgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 12px}.dcgrid .mdcat{min-height:46px;padding:8px 12px;border-radius:12px;font-size:14px}.dcgrid .mdcat .ic{width:18px;height:18px;flex:none}.dcgrid .mdcat span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dtags{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 2px}.dtag{display:inline-flex;align-items:center;gap:5px;font-size:13px;line-height:1.4;padding:3px 10px;border-radius:999px;background:color-mix(in srgb,var(--teal) 13%,transparent);color:var(--ink2)}.dtag .ic{width:14px;height:14px;color:var(--teal)}.dtag.w{background:transparent;border:1px solid var(--bd)}.dcs{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px;margin:0 -2px;scrollbar-width:none}.dcs::-webkit-scrollbar{display:none}.dcs .chip{display:flex;align-items:center;gap:6px;flex:none;min-height:0;padding:8px 13px;border-radius:999px;font-size:13px}.dcs .chip .ic{width:16px;height:16px;color:var(--teal)}.dcs .chip.on .ic{color:#fff}.dcard{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:10px 0}.dcard .dtop2{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;cursor:pointer}.dcard .dtop2 b{font-size:17px}.dcard .drem{text-align:end;font-weight:700}.dcard .drem small{display:block;color:var(--ink2);font-weight:400;font-size:13px}.dnext{display:flex;align-items:center;gap:6px;font-size:13px;margin-top:10px;color:var(--ink2)}.dnext .ic{width:16px;height:16px}.dnext.warn{color:var(--red);font-weight:600}.dpay{display:block;width:100%;margin-top:12px;border:0;border-radius:12px;background:var(--btn);color:var(--btnt);padding:12px;font:inherit;font-weight:700;cursor:pointer}.dback{background:none;border:0;color:var(--ink2);font:inherit;padding:4px 0;cursor:pointer}.dbig{font-size:34px;font-weight:800;margin:4px 0}.dsec{margin:18px 0 6px;font-weight:700}.tl{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:2px 14px}.tl .it{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 0;border-bottom:1px solid var(--line)}.tl .it:last-child{border:0}.tl .it small{display:block;color:var(--ink2)}.tl .dot{width:9px;height:9px;border-radius:50%;background:var(--teal);display:inline-block;margin-inline-end:8px}.tl .it .btn{min-height:36px;padding:4px 12px;font-size:13px}.tl .card.edit{margin:10px 0}.dtyseg{display:flex;gap:6px;margin:6px 0 12px;flex-wrap:wrap}.dtyseg .chip{flex:1;min-width:0;padding:8px 6px;font-size:13px;text-align:center}.tcs{display:flex;flex-direction:column;gap:8px;margin:6px 0 12px}.tc{display:block;width:100%;text-align:start;border:1px solid var(--bd);border-radius:14px;padding:12px 14px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer}.tc.on{border-color:var(--teal);background:var(--tealbg)}.tc b{display:block}.tc small{color:var(--ink2)}.dsheet input{height:50px!important;min-height:0!important;padding:0 14px!important;font-size:20px;margin:6px 0 10px}.dsheet .chips{display:flex;gap:8px;margin:0 0 10px}.dsheet .chip{flex:1;min-height:0!important;height:40px!important;padding:0 6px!important;font-size:13px!important;border-radius:12px}.dsheet .dtg{margin:4px 0 12px}.dsheet h3{margin:0 0 8px;font-size:17px}.dsheet .btn{min-height:0;height:46px;padding:0 22px}.crow{padding:12px;margin:8px 0;cursor:pointer}.crow .dtop2 b{font-size:15px;display:flex;align-items:center;gap:8px}.cic{width:30px;height:30px;border-radius:10px;background:rgba(115,168,154,.18);display:grid;place-items:center;flex:none}.cic svg{width:18px;height:18px}.crow .drem{font-size:16px}.crow .hb{margin-top:8px}.csum{display:flex;justify-content:space-between;margin:2px 0 8px;color:var(--ink2);font-size:13px}.dsheet .row{padding:8px 0}.dsb{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:60}.dsheet{position:fixed;inset-inline:0;bottom:0;z-index:61;background:var(--card);border-radius:22px 22px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.2);padding:16px 16px calc(18px + env(safe-area-inset-bottom));max-width:560px;margin:0 auto;max-height:90vh;overflow-y:auto}.dsheet h3{margin:0 0 8px;font-size:16px}.dsheet #pa{font-size:34px;font-weight:800;text-align:center;padding:10px}.dsheet .chips{margin:8px 0 0}.dsheet .chips .chip{flex:1;text-align:center;padding:8px 4px;font-size:13px}.achips{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 14px;width:100%}.achips .chip{flex:0 0 auto;white-space:nowrap;padding:7px 10px;font-size:12.5px;line-height:1.25;text-align:center}.dtg{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 0;padding:10px 12px;border:1px dashed var(--bd);border-radius:12px;font-size:13px;width:100%;background:none;color:var(--ink);font-family:inherit;cursor:pointer;text-align:start}.dsw{flex:none;width:42px;height:24px;border-radius:12px;background:var(--bd);position:relative}.dsw:after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:inset .15s}.dtg.on .dsw{background:var(--teal)}.dtg.on .dsw:after{inset-inline-start:21px}</style>';
 const dcPick = (id, cur) => '<div class="dcgrid">' + dOpts(cur).map((c) => `<button type="button" class="mdcat ${c[0] === cur ? 'on' : ''}" data-dcp="${c[0]}" data-dci="${id}">${ic(c[0])}<span>${esc(c[1])}</span></button>`).join('') + '</div>';
 const dtyL = (x) => x.ty === 'open' ? 'مفتوح' : x.ty === 'lump' ? 'مبلغ واحد' : '';
 const catOk = (c) => CATS.some((x) => x.v === c && x.v !== 'save');
@@ -2555,7 +2440,7 @@ function settingsView() {
   if (part === 'gd') { loadGold(false); if (!goldTimer) goldTimer = setInterval(goldTick, 300000); }
   document.querySelectorAll('[data-chips=gk] .chip').forEach((b) => b.onclick = () => { try { localStorage.setItem('fulusi_gk', b.dataset.v); } catch (e) {} render(); });
   $('#gdref').onclick = () => { loadGold(true); render(); };
-  document.querySelectorAll('[data-gg]').forEach((i) => i.oninput = () => { const g = goldGrams(); g[i.dataset.gg] = i.value; localStorage.setItem('fulusi_gg', JSON.stringify(g)); $('#zres').innerHTML = zakatCalc(); });
+  document.querySelectorAll('[data-gg]').forEach((i) => i.oninput = () => { const g = goldGrams(); g[i.dataset.gg] = i.value; localStorage.setItem('fulusi_gg', JSON.stringify(g)); $('#zres').innerHTML = zakatCalc(goldP); });
   $('#savegoal').onclick = () => { const t = num($('#gt').value), n = $('#gn').value.trim(), gd = $('#gd').value; if (gd && (!/^\d{4}-\d{2}$/.test(gd) || gd < THIS)) { $('#smsg').textContent = 'اختار شهر من الشهر ده أو بعده.'; return; } if (n && t) { setMsg = 'اتضاف الهدف ✓'; save({ ...store, gl: [...store.gl, gd ? { i: nid(store.gl), n: n.slice(0, 40), t, d: gd } : { i: nid(store.gl), n: n.slice(0, 40), t }] }); } else $('#smsg').textContent = 'اكتب اسم الهدف ومبلغه.'; };
   bindGoalBox();
   document.querySelectorAll('[data-qkdel]').forEach((b) => b.onclick = () => save({ ...store, qk: store.qk.filter((q) => q.i !== +b.dataset.qkdel) }));
