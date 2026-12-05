@@ -368,14 +368,32 @@ function startPresence(u) {
   presBeat(); presT = setInterval(() => { if (!document.hidden) presBeat(); }, 300000);
   if (!presVis) { presVis = true; document.addEventListener('visibilitychange', () => { if (!document.hidden && presBeat) presBeat(); }); }
 }
+let statE = null;
+// Stats counters are written in steps: the rules only accept +100 per write (statStep),
+// and a brand-new stats doc may only start at 0. That keeps a restore of hundreds of
+// entries working without letting a client claim any number it likes.
+async function statWrite(u) {
+  const ref = doc(db, 'stats', u.uid);
+  const target = store.e.length, m = store.e.filter((x) => x.m === THIS).length;
+  const d = new Set(store.e.map((x) => x.m + '-' + x.d)).size;
+  if (statE === null) { try { await setDoc(ref, { e: 0, m: 0, d: 0, last: serverTimestamp() }, { merge: true }); } catch (e) {} statE = 0; }
+  if (target > statE) {
+    let cur = statE;
+    while (cur < target) { cur = Math.min(target, cur + 100); await setDoc(ref, { e: cur, m: Math.min(m, cur), d: Math.min(d, cur), last: serverTimestamp() }, { merge: true }); }
+  } else if (target < statE) {
+    await setDoc(ref, { m, d, last: serverTimestamp() }, { merge: true });
+  } else {
+    await setDoc(ref, { e: target, m, d, last: serverTimestamp() }, { merge: true });
+  }
+  statE = target;
+}
 function writeStats(u) {
   try {
     if (!u) return;
     const k = 'fulusi.stats.' + u.uid, today = new Date().toISOString().slice(0, 10);
     if (localStorage.getItem(k) === today) return;
     localStorage.setItem(k, today);
-    const days = new Set(store.e.map((x) => x.m + '-' + x.d));
-    setDoc(doc(db, 'stats', u.uid), { e: store.e.length, m: store.e.filter((x) => x.m === THIS).length, d: days.size, last: serverTimestamp() }, { merge: true }).catch(() => {});
+    statWrite(u).catch(() => {});
   } catch (e) {}
 }
 function admLog(a, note) { try { setDoc(doc(collection(db, 'admlog')), { a: String(a).slice(0, 60), note: String(note || '').slice(0, 120), at: serverTimestamp() }).catch(() => {}); } catch (e) {} }
@@ -470,7 +488,7 @@ const GSRC = 'getdaleelak.com';
 try { const gs = document.createElement('style'); gs.textContent = '.gsk .skl{display:block;height:11px;border-radius:6px;background:var(--line,#e6e1d8);opacity:.7;animation:gsh 1.1s ease-in-out infinite}.gsk .skl2{width:70%;margin-top:5px}.gsk .skl3{width:56px;height:15px}@keyframes gsh{0%,100%{opacity:.35}50%{opacity:.8}}'; document.head.appendChild(gs); } catch (e) {}
 const goldWhen = () => { if (!goldP) return ''; const ag = Math.max(0, Math.round((Date.now() - goldP.t) / 60000)); const t = goldP.at ? cairoT(goldP.at) : cairoT(new Date(goldP.t).toISOString()); return (t ? t + ' · ' : '') + (ag < 1 ? 'دلوقتي' : 'من ' + ag + ' دقيقة'); };
 function goldPricesHtml() {
-  const rows = goldP ? GK.map((k) => `<div class="row"><div><b>عيار ${k}</b><small>بيشتروه منك ${gFmt(goldP.p[k].b)} · بتشتريه ${gFmt(goldP.p[k].s)}</small><small class="gsrc">المصدر: ${GSRC} · آخر تحديث ${goldWhen()}</small></div><b>${gFmt(goldP.p[k].s)}</b></div>`).join('') : GK.map((k) => `<div class="row gsk"><div><b>عيار ${k}</b><small class="skl"></small><small class="skl skl2"></small></div><b class="skl skl3"></b></div>`).join('');
+  const rows = goldP ? GK.map((k) => `<div class="row"><div><b>عيار ${k}</b><small>بيشتروه منك ${gFmt(goldP.p[k].b)} · بتشتريه ${gFmt(goldP.p[k].s)}</small><small class="gsrc">المصدر: ${esc(GSRC)} · آخر تحديث ${esc(goldWhen())}</small></div><b>${gFmt(goldP.p[k].s)}</b></div>`).join('') : GK.map((k) => `<div class="row gsk"><div><b>عيار ${k}</b><small class="skl"></small><small class="skl skl2"></small></div><b class="skl skl3"></b></div>`).join('');
   const ag = goldP ? Math.max(0, Math.round((Date.now() - goldP.t) / 60000)) : 0;
   const src = goldP && goldP.at ? 'وقت بيانات المصدر: ' + cairoT(goldP.at) + ' · ' : '';
   const note = goldErr ? (goldP ? 'مقدرتش أحدّث (النت أو المصدر). ' + src + 'آخر فحص نجح من ' + ag + ' دقيقة.' : 'مقدرتش أحمّل الأسعار دلوقتي. جرّب تاني بعدين.') : goldBusy ? (goldP ? 'بيحدّث...' : 'بجيب الأسعار من المصدر، ثواني...') : goldP ? src + 'آخر فحص من التطبيق ' + (ag < 1 ? 'دلوقتي' : 'من ' + ag + ' دقيقة') + ' (بيفحص كل 5 دقايق وانت فاتح الصفحة دي)' : '';
