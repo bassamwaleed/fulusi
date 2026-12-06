@@ -77,6 +77,7 @@ S.statE = null;
 
 S.pushDoc = null;
 S.pushMsg = '';
+S.pushBusy = false;
 S.pushUn = null;
 
 S.goldP = null;
