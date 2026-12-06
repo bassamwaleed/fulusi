@@ -68,6 +68,27 @@ await t('error log with a 300-char message', 'deny', () => addDoc(collection(u, 
 await t('error log with an extra field', 'deny', () => addDoc(collection(u, 'errlog'), { by: 'newbie', msg: 'general:unknown', stack: 'sneaky', at: serverTimestamp() }));
 await t('error log in someone else name', 'deny', () => addDoc(collection(u, 'errlog'), { by: 'mallory', msg: 'general:unknown', at: serverTimestamp() }));
 
+
+// --- life / lifereq / lifecodes: the flow the live app already uses
+const lifeUser = db('lifeuser');
+await env.withSecurityRulesDisabled(async (ctx) => {
+  const a = ctx.firestore();
+  await setDoc(doc(a, 'lifecodes/FREE-CODE'), { created: 'admin' });
+  await setDoc(doc(a, 'lifecodes/USED-CODE'), { created: 'admin', usedUid: 'someone', usedEmail: 'x@y.z', usedAt: 1 });
+  await setDoc(doc(a, 'lifereq/rejected-guy'), { uid: 'rejected-guy', email: 'r@y.z', at: 1, status: 'rejected' });
+});
+await t('user creates their own life request as pending', 'allow', () => setDoc(doc(lifeUser, 'lifereq/lifeuser'), { uid: 'lifeuser', email: 'a@b.c', at: Date.now(), status: 'pending' }));
+await t('user creates a life request for someone else', 'deny', () => setDoc(doc(lifeUser, 'lifereq/other'), { uid: 'other', email: 'a@b.c', at: Date.now(), status: 'pending' }));
+await t('user creates a life request already approved', 'deny', () => setDoc(doc(lifeUser, 'lifereq/lifeuser2'), { uid: 'lifeuser', email: 'a@b.c', at: Date.now(), status: 'approved' }));
+await t('rejected user re-requests', 'allow', () => setDoc(doc(db('rejected-guy'), 'lifereq/rejected-guy'), { uid: 'rejected-guy', email: 'r@y.z', at: Date.now(), status: 'pending' }));
+await t('user reads their own life grant', 'allow', () => setDoc(doc(lifeUser, 'life/lifeuser'), { uid: 'lifeuser', email: 'a@b.c', at: Date.now(), by: 'btn' }));
+await t('user writes a life grant for someone else', 'deny', () => setDoc(doc(lifeUser, 'life/other'), { uid: 'other', email: 'a@b.c', at: Date.now(), by: 'btn' }));
+await t('user writes a life grant with an invented source', 'deny', () => setDoc(doc(lifeUser, 'life/lifeuser2'), { uid: 'lifeuser', email: 'a@b.c', at: Date.now(), by: 'admin' }));
+await t('user redeems an unused code', 'allow', () => updateDoc(doc(lifeUser, 'lifecodes/FREE-CODE'), { usedUid: 'lifeuser', usedEmail: 'a@b.c', usedAt: Date.now() }));
+await t('user redeems an already used code', 'deny', () => updateDoc(doc(db('second'), 'lifecodes/USED-CODE'), { usedUid: 'second', usedEmail: 's@b.c', usedAt: Date.now() }));
+await t('user rewrites other fields of a code', 'deny', () => updateDoc(doc(db('third'), 'lifecodes/FREE-CODE'), { created: 'me' }));
+await t('signed-out visitor reads a code', 'deny', () => { const anon = env.unauthenticatedContext().firestore(); return updateDoc(doc(anon, 'lifecodes/USED-CODE'), { usedUid: 'x', usedEmail: 'x@y.z', usedAt: 1 }); });
+
 await env.cleanup();
 const failed = results.filter((r) => !r.ok);
 console.log(results.map((r) => r.line).join('\n'));
