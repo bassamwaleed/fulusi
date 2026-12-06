@@ -211,7 +211,8 @@ export function logErr(op, raw) {
   const shortFile = w.file ? w.file.split('/').pop() : '';
   const msg = (o + ':' + c + (shortFile ? ' @' + shortFile + ':' + w.line : '') + ' v' + APPVER).slice(0, 200);
   try {
-    setDoc(doc(collection(S.db, 'errlog')), { by: S.user.uid, msg, ver: APPVER, file: w.file, line: w.line, at: serverTimestamp() }).catch(() => {});
+    setDoc(doc(collection(S.db, 'errlog')), { by: S.user.uid, msg, ver: APPVER, file: w.file, line: w.line, at: serverTimestamp() })
+      .catch((e) => { try { console.warn('ERRLOG_WRITE_FAILED', ((e && e.code) || e) + '', msg); } catch (x) {} });
   } catch (e) {}
 }
 

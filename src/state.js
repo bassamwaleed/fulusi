@@ -52,6 +52,8 @@ S.lateBusy = false;
 
 S.cfg = null;
 S.sub = null;
+S.cfgReady = false;
+S.subReady = false;
 S.isAdm = false;
 S.allSubs = [];
 S.subUns = [];

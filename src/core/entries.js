@@ -208,7 +208,7 @@ export function homeView() {
   ${!S.store.e.length ? emptyCard('أول يوم في فلوسي', 'لسه مفيش حركات في المحفظة دي. سجّل أول مصروف أو دخل في ثانية.', 'سجّل أول حركة') : (s.spent === 0 ? emptyCard('مفيش مصاريف الشهر ده', 'الدخل متسجل، بس لسه مفيش مصروف. ابدأ بأول مصروف.', 'سجّل مصروف') : '')}
   ${S.store.qk.length ? `<div class="chips qk">${S.store.qk.map((q) => `<button type="button" class="chip" data-qk="${q.i}">${ic(q.c)}<span>${esc(q.l)} · ${fmt(q.a)}</span></button>`).join('')}</div>` : ''}
   <section><p class="eyebrow">${mname(S.THIS)}</p><h2>وضعك دلوقتي</h2>
-  <div class="facts"><div><span>إجمالي الدخل</span><b>${fmt(s.total)}</b></div><div><span>مصروف</span><b>${fmt(s.spent)}</b></div><div><span>ادخرته</span><b>${fmt(s.sv)}</b></div><div><span>المتبقي</span><b>${fmt(s.left)}</b></div><div><span>تصرف في اليوم (${left} يوم باقي)</span><b>${fmt(Math.max(0, free) / left)}</b></div></div>
+  <div class="facts"><div><span>إجمالي الدخل</span><b>${fmt(s.total)}</b></div><div><span>مصروف</span><b>${fmt(s.spent)}</b></div><div><span>ادخرته</span><b>${fmt(s.sv)}</b></div><div><span>المتبقي</span><b>${fmt(s.left)}</b></div><div><span>تصرف في اليوم (${left} يوم باقي)</span><b>${fmt(allow)}</b></div></div>
   ${roHtml(s)}
   ${srcCardHtml()}
   ${s.left < 0 ? `<div class="warn"><b>الرصيد بالسالب</b><br>مصروفك وادخارك أكتر من المتاح (دخل الشهر + المرحّل) بـ ${fmt(-s.left)}.</div>` : ''}</section>

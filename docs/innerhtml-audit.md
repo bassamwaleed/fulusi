@@ -33,6 +33,7 @@
 | `src/core/render.js` | `gateView` | إسناد |
 | `src/core/render.js` | `renderBase` | إسناد |
 | `src/core/render.js` | `renderBase` | إسناد |
+| `src/core/render.js` | `renderBase` | إسناد |
 | `src/core/render.js` | `bootRetry` | إسناد |
 | `src/core/render.js` | `armBoot` | إسناد |
 | `src/core/ui-shell.js` | `drawSheet0` | إسناد |
@@ -58,17 +59,17 @@
 | `src/views/lists.js` | `pwarn` | إسناد |
 | `src/views/panels.js` | `settingsView` | إسناد |
 
-الإجمالي: 36 موضع في 8 ملف
+الإجمالي: 37 موضع في 8 ملف
 - `src/core/actions.js`: 2
 - `src/core/config.js`: 4
 - `src/core/entries.js`: 3
-- `src/core/render.js`: 5
+- `src/core/render.js`: 6
 - `src/core/ui-shell.js`: 18
 - `src/main.js`: 2
 - `src/views/lists.js`: 1
 - `src/views/panels.js`: 1
 
-الاسم في عمود «الدالة» هو أقرب دالة حاوية للموضع. الموضعين في `main.js` اللي مكتوب عليهم `showRetry` واحد منهم جوه `showRetry` والتاني في كود البوت اللي بيحوّل من `github.io` (مش جوه دالة) — الاتنين نصوص ثابتة مفيش فيها أي مدخل مستخدم.
+الاسم في عمود «الدالة» هو أقرب دالة حاوية للموضع. الموضعين في `main.js` اللي مكتوب عليهم `showRetry` واحد منهم جوه `showRetry` والتاني في كود البوت اللي بيحوّل من `github.io` (مش جوه دالة) — الاتنين نصوص ثابتة مفيش فيها أي مدخل مستخدم. الموضع الجديد في `render.js` هو شاشة التحميل اللي بتتعرض بدل المحتوى لحد ما `config` والاشتراك يوصلوا (`renderBase`)، ونصها ثابت.
 
 ## دوال بناء HTML (المراجعة الحقيقية)
 

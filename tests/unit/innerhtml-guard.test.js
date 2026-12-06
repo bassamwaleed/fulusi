@@ -20,7 +20,8 @@ const BUDGET = {
   'src/core/actions.js': 2,
   'src/core/config.js': 4,
   'src/core/entries.js': 3,
-  'src/core/render.js': 5,
+  // 6 after the ui-defects merge added the loader hold while config/subscription load
+  'src/core/render.js': 6,
   'src/core/ui-shell.js': 18,
   'src/main.js': 2,
   'src/views/lists.js': 1,

@@ -143,13 +143,32 @@ function panel(name) {
   import('../views/panels.js').then((m) => { PANELS = m; render(); }).catch((e) => console.error('PANEL_LOAD_FAILED', e));
 }
 
+// Set by the sign-out handler so the next paint lands on the sign-in screen
+// instead of the create-account screen, and without an error left over from
+// whatever happened before the sign-out.
+export const SIGNIN_FLAG = 'fulusi.signin';
+
+// The subscription gate is painted inside the shell, above the hero. Until the
+// config and subscription snapshots land, acc() cannot say whether the gate is
+// due, so painting the shell now draws the hero first and pushes the gate in on
+// a later render. Hold the loader until both are known, with a ceiling so a dead
+// snapshot can never keep the app on the loader.
+let gateT = 0;
+function armGatePaint() {
+  if (gateT) return;
+  gateT = setTimeout(() => { gateT = 0; S.cfgReady = true; S.subReady = true; try { render(); } catch (e) {} }, 2500);
+}
+
 function renderBase() {
   if (gateNeeded()) return gateView();
   syncCats(); refreshClock();
   applyTheme();
+  if (!S.user && !S.authWanted) { try { if (localStorage.getItem(SIGNIN_FLAG) === '1') { localStorage.removeItem(SIGNIN_FLAG); S.guest = false; S.authWanted = true; S.authMode = 'in'; S.authErr = ''; } } catch (e) {} }
   if (!S.user && !(S.guest && !S.authWanted)) { S.sh = null; drawSheet(); authView(); const gc = $('.a2-card'); if (gc && S.guest) { const b = document.createElement('p'); b.style.cssText = 'text-align:center;margin:16px 0 0'; b.innerHTML = '<button class="btn sec" id="gback" type="button" style="min-height:44px">كمّل من غير حساب</button>'; gc.after(b); $('#gback').onclick = () => { S.authWanted = false; render(); }; } return; }
   guestImport(); if (!S.user) setTimeout(maybeTour, 0);
   if (!S.loaded) { if (!$('.boot')) app.innerHTML = LOADER(LOADLINES[Math.floor(Math.random() * LOADLINES.length)]); return; }
+  if (S.user && (!S.cfgReady || !S.subReady)) { if (!$('.boot')) app.innerHTML = LOADER(LOADLINES[Math.floor(Math.random() * LOADLINES.length)]); armGatePaint(); return; }
+  if (gateT) { clearTimeout(gateT); gateT = 0; }
   if (S.user && !lifeOn() && !S.store.ltSeen && !S.lifeShown) { S.lifeShown = true; S.mainStore = { ...S.mainStore, ltSeen: 1 }; if (S.aw === 'main') S.store = S.mainStore; commit(['main']); if (S.tab !== 'life') { location.hash = '#life'; return; } }
   if (S.tab === 'shared') { location.hash = '#debts'; return; }
   if (S.tab === 'setup:gm') { S.dform.w = 'gm'; location.hash = '#debts'; return; }
