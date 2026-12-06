@@ -250,7 +250,7 @@ export async function writeMain(ref, upd, ts) {
       if (sn.exists()) tx.update(ref, plan.payload); else tx.set(ref, plan.payload);
       return plan;
     });
-    Object.assign(out, { merged: res.merged, conflicts: res.conflicts, foreign: res.foreign, rootMoved: res.rootMoved, nextBase: res.nextBase, ok: true });
+    Object.assign(out, { merged: res.merged, conflicts: res.conflicts, foreign: res.foreign, rootMoved: res.rootMoved, nextBase: res.nextBase, nx: res.nx, ok: true });
     return out;
   } catch (e) {
     const code = e && e.code;
@@ -271,14 +271,6 @@ export async function commit(kinds) {
   let ok = false, wrote = false;
   let offlineNow = false, mergedNote = false, conflictNote = false, rootNote = false, clashNote = false, deniedNote = false;
   try {
-    try {
-      if (!S.srvSeen || Date.now() - S.srvAt > 120000) {
-        const sn = await getDocFromServer(ref);
-        const rev = sn.exists() ? (+sn.data().updatedAt || 0) : 0;
-        S.srvAt = Date.now();
-        if (rev > S.srvRev) { S.srvRev = rev; S.srvSeen = true; }
-      }
-    } catch (e) {}
     const ts = Date.now();
     const isMain = (kinds || ['main']).includes('main');
     if (S.emig && isMain) await writeEntryDiff();

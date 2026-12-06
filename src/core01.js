@@ -188,7 +188,7 @@ export function importLate() {
   const mx = late.reduce((m, x) => Math.max(m, x.i), emax);
   S.mainStore = { ...S.mainStore, e: [...S.mainStore.e, ...late].sort((a, b) => a.i - b.i), nx: Math.max(S.mainStore.nx || 1, mx + 1) };
   if (S.aw === 'main') S.store = S.mainStore;
-  commit(['main']).then(() => updateDoc(doc(S.db, 'users', S.user.uid), { emax: mx })).catch(() => {}).finally(() => { S.lateBusy = false; });
+  commit(['main']).then((ok) => { if (ok === true) return updateDoc(doc(S.db, 'users', S.user.uid), { emax: mx }); }).catch(() => {}).finally(() => { S.lateBusy = false; });
 }
 
 export function stopEnts() { if (S.entUn) { try { S.entUn(); } catch (e) {} S.entUn = null; } S.ents = null; S.entsReady = false; S.entSnap = new Map(); }

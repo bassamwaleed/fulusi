@@ -1,11 +1,12 @@
 // The write path of the main document, tested without Firebase: what it sends when
 // another device moved a field, what it does when the connection is gone, and how
 // it behaves on two saves in a row from the same device.
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { fbStub, fbReset, fbCalls } from '../stubs/firebase.js';
-import { S } from '../../src/state.js';
-import { writeMain } from '../../src/core02.js';
-import { eBaseOf, rootSig } from '../../src/core01.js';
+import { S, EMPTY } from '../../src/state.js';
+vi.mock('../../src/core07.js', async (importOriginal) => ({ ...(await importOriginal()), render: () => {} }));
+import { commit, writeMain } from '../../src/core02.js';
+import { eBaseOf, rootSig, mergeEntries } from '../../src/core01.js';
 
 const e = (i, a, n) => ({ i, m: '2026-12', d: 1, k: 'o', c: 'food', a, n });
 const ref = { path: 'users/u1' };
@@ -106,7 +107,30 @@ describe('the entry base comes from the server, not from the local cache', () =>
     S.eBase = eBaseOf([]);
     loadRoot({ e: [e(1, 50, 'base')], nx: 2, th: 'dark' }, true);
     expect(S.eBase.size).toBe(0);
+    expect(mergeEntries([], S.mainStore.e, S.eBase).merged.map((x) => x.i)).toEqual([1]);
     loadRoot({ e: [e(1, 50, 'base')], nx: 2, th: 'dark' }, false);
     expect(S.eBase.size).toBe(1);
   });
+});
+
+
+describe('commit rejects failed writes without advancing the revision', () => {
+  for (const code of ['permission-denied', 'ENTRY_ID_CLASH']) {
+    it(`reloads and returns false for ${code}`, async () => {
+      S.mainStore = { ...EMPTY(), e: [e(1, 50, 'local')], nx: 2 };
+      S.store = S.mainStore; S.wl = { n: 'محفظتي', x: [] };
+      S.emig = false; S.shOwn = null; S.srvRev = 42; S.srvSeen = true;
+      S.srvAt = 0;
+      fbStub('runTransaction', async () => { throw Object.assign(new Error(code), { code }); });
+      const server = { ...EMPTY(), e: [e(1, 20, 'server')], nx: 2, updatedAt: 42 };
+      fbStub('getDocFromServer', async () => ({ exists: () => true, data: () => server }));
+      const ok = await commit(['main']);
+      expect(ok).toBe(false);
+      expect(S.srvRev).toBe(42);
+      expect(S.mainStore.e[0].n).toBe('server');
+      expect(JSON.parse(localStorage.getItem('fulusi.v1.u1')).e[0].n).toBe('server');
+      expect(S.syncState).not.toContain('✓');
+      expect(fbCalls().filter((c) => c.name === 'getDocFromServer')).toHaveLength(1);
+    });
+  }
 });
