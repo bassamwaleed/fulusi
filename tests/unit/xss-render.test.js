@@ -9,7 +9,7 @@ import { mdHtml, incHtml, smsHtml, srcPick, srcWarn } from '../../src/core/actio
 import { rowT } from '../../src/core/config.js';
 import { chipsHtml, qChipHtml } from '../../src/core/ui-shell.js';
 import { XH, FXH } from '../../src/core/render.js';
-import { inCard } from '../../src/core/entries.js';
+import { inCard, inSharesHtml, shBox, shItem, gmCards, gmLog, gmFormHtml, gmTurn, histHtml } from '../../src/core/entries.js';
 
 const PAYLOADS = [
   '<img src=x onerror=alert(1)>',
@@ -42,6 +42,10 @@ function assertShowsText(build, payload) {
   expect(mount(build(payload)).textContent, 'the payload should still be readable as text').toContain(payload);
 }
 
+const THIS = '2026-12';
+const gmFix = (name) => ({ i: 1, n: name, a: 1000, m: 5, t: 2, s: THIS, sd: '2026-12-01', ed: '2027-04-01' });
+const debtFix = (person) => ({ i: 1, d: { p: person, w: 'me', t: 500, py: [] }, oe: 'أنا', sid: 'sid1', cd: { c: 'ABC-123', l: false } });
+
 const BUILDERS = {
   'entry note': (v) => rowT({ i: 1, k: 'o', c: 'food', a: 50, d: 3, m: '2026-12', n: v }),
   'saving goal note': (v) => rowT({ i: 2, k: 'o', c: 'save', a: 10, d: 1, m: '2026-12', n: v, g: 1 }),
@@ -49,7 +53,15 @@ const BUILDERS = {
   'income source': (v) => { S.store.ic = [{ v: 'ix1', l: v }]; S.sh.kind = 'i'; return incHtml(); },
   'wallet name': (v) => { S.store.fa = [{ i: 1, n: v, t: 'cash', b: 0 }]; return srcPick(1, 'data-fsrc', 'sheet'); },
   'person and note in a shared debt': (v) => inCard({ k: 'db', oe: v, d: { p: v, w: 'me', t: 100, py: [] } }),
-  'share code message': (v) => { S.shCodeMsg = v; return incHtml(); },
+  'share code message': (v) => { S.shCodeMsg = v; return inSharesHtml(); },
+  'shared jam3iya card': (v) => inCard({ k: 'gm', oe: v, d: { n: 'جمعية الشغل', a: 500, m: 5, t: 2, paid: [], got: [] } }),
+  'jam3iya name on its card': (v) => { S.store.gm = [gmFix(v)]; return gmCards(); },
+  'member name in the share list': (v) => { S.memOwn = [{ id: 'm1', s: 'sid1', n: v, e: 'x@y.z' }]; S.store.db = [debtFix('شخص')]; return shBox('db', shItem('db:1')); },
+  'member email in the share list': (v) => { S.memOwn = [{ id: 'm1', s: 'sid1', n: 'اسم', e: v }]; S.store.db = [debtFix('شخص')]; return shBox('db', shItem('db:1')); },
+  'share box message': (v) => { S.shMsg = v; S.store.db = [debtFix('شخص')]; return shBox('db', shItem('db:1')); },
+  'payment note in the jam3iya log': (v) => { S.gmOpen = { 1: true }; S.store.e = [{ i: 9, m: THIS, d: 3, k: 'o', c: 'jam', a: 1000, n: 'جمعية: جمعية الشغل', nt: v }]; return gmLog(gmFix('جمعية الشغل')); },
+  'jam3iya form note': (v) => { S.gmForm = { i: 1, k: 'p', a: '500', date: '2026-12-06', note: v, err: '' }; return gmFormHtml(gmFix('جمعية الشغل')); },
+  'turn badge': (v) => gmTurn(gmFix(v), { k: 2, mine: false, got: false }),
   'sheet title': (v) => XH(v),
   'quick-add chip': (v) => qChipHtml({ kind: 'o', cat: 'food', amt: 50, note: v }, 0),
   'pasted bank message': (v) => { S.sh.smst = v; return smsHtml(); },
@@ -68,6 +80,21 @@ beforeEach(() => {
   };
   S.sh = { kind: 'o', cat: 'food', amt: '50', note: '', fa: 1, sub: 0, adding: false, nl: '', ng: '', cb: 'want', isrc: '', inn: '', smst: '', smsw: [] };
   S.shCodeMsg = '';
+  S.THIS = THIS;
+  S.now = new Date('2026-12-06T12:00:00');
+  S.cfg = { sub: false };
+  S.gmOpen = {};
+  S.gmCardOpen = null;
+  S.gmEdit = null;
+  S.gmForm = null;
+  S.shOpen = null;
+  S.memOwn = [];
+  S.inShares = [];
+  S.inState = '';
+  S.codeSt = new Map([['ABC-123', { act: true, lim: 0, n: 1 }]]);
+  S.histOpen = null;
+  S.hEdit = null;
+  S.hDel = null;
 });
 
 describe('user text never becomes markup', () => {
@@ -100,5 +127,47 @@ describe('user text never becomes markup', () => {
     const box = mount(srcWarn(1, 900));
     expect(box.querySelector('img')).toBeNull();
     expect(box.textContent).toContain('كاش');
+  });
+});
+
+describe('the builders that show another user data', () => {
+  it('shBox shows the member name and email as text, never as markup', () => {
+    for (const payload of PAYLOADS) {
+      S.memOwn = [{ id: 'm1', s: 'sid1', n: payload, e: payload }];
+      S.store.db = [debtFix('شخص')];
+      const box = mount(shBox('db', shItem('db:1')));
+      expect(box.querySelector('img')).toBeNull();
+      expect(box.textContent).toContain(payload);
+      for (const el of box.querySelectorAll('*')) for (const a of el.attributes) expect(a.name.startsWith('on')).toBe(false);
+    }
+  });
+
+  it('the jam3iya card and log print the group name and the payment note as text', () => {
+    for (const payload of PAYLOADS) {
+      S.store.gm = [gmFix(payload)];
+      const card = mount(gmCards());
+      expect(card.querySelector('img')).toBeNull();
+      S.gmOpen = { 1: true };
+      S.store.e = [{ i: 9, m: THIS, d: 3, k: 'o', c: 'jam', a: 1000, n: ('جمعية: ' + payload).slice(0, 30), nt: payload }];
+      const log = mount(gmLog(gmFix(payload)));
+      expect(log.querySelector('img')).toBeNull();
+      expect(log.textContent).toContain(payload);
+    }
+  });
+
+  it('the payment history renders the amount and the date', () => {
+    S.histOpen = 1;
+    const x = { i: 1, py: [{ a: 100, m: '2026-12', d: 4 }] };
+    const box = mount(histHtml(x));
+    expect(box.querySelector('.tl')).not.toBeNull();
+    expect(box.textContent).toContain('100');
+  });
+
+  it('shItem finds the shared item by its key', () => {
+    S.store.db = [debtFix('شخص')];
+    S.store.gm = [gmFix('جمعية')];
+    expect(shItem('db:1').i).toBe(1);
+    expect(shItem('gm:1').i).toBe(1);
+    expect(shItem('db:99')).toBeUndefined();
   });
 });

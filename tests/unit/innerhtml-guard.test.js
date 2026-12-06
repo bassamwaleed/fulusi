@@ -8,6 +8,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
+import { sites } from '../../scripts/list-innerhtml.mjs';
 
 const ROOT = path.resolve(__dirname, '../../src');
 const DOC = path.resolve(__dirname, '../../docs/innerhtml-audit.md');
@@ -79,5 +80,13 @@ describe('innerHTML audit', () => {
       expect(dq, `${f.rel} interpolates a value into a double-quoted href/src without esc()`).toBeNull();
       expect(sq, `${f.rel} interpolates a value into a single-quoted href/src without esc()`).toBeNull();
     }
+  });
+
+  it('the inventory table in the doc matches the code exactly', () => {
+    const doc = fs.readFileSync(DOC, 'utf8');
+    const rows = doc.split('\n').filter((l) => /^\| `src\//.test(l));
+    const want = sites().map((r) => `| \`${r.rel}\` | \`${r.fn}\` | ${r.kind} |`);
+    expect(rows.length, 'run node scripts/list-innerhtml.mjs and paste the table').toBe(want.length);
+    expect(rows).toEqual(want);
   });
 });
