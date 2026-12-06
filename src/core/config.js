@@ -86,8 +86,10 @@ export function offLoad() {
 export function offApply() {
   const add = S.offAdd || [];
   if (!add.length || !S.mainStore) return 0;
-  const have = new Set(S.mainStore.e.map((x) => String(x.i)));
-  const miss = add.filter((x) => !have.has(String(x.i)));
+  // by id AND content: another device may already use the same id for a different entry, and
+  // treating that as "already there" is how the pending entry disappeared
+  const have = new Map(S.mainStore.e.map((x) => [String(x.i), entSig(x)]));
+  const miss = add.filter((x) => have.get(String(x.i)) !== entSig(x));
   if (!miss.length) return 0;
   const e = [...S.mainStore.e, ...miss].sort((a, b) => a.i - b.i);
   S.mainStore = { ...S.mainStore, e, nx: Math.max(S.mainStore.nx || 1, ...miss.map((y) => (+y.i || 0) + 1)) };
@@ -125,11 +127,12 @@ export const entCol = () => collection(S.db, 'users', S.user.uid, 'entries');
 // sides, and refuses to guess when two devices picked the same id for different
 // entries: renumbering one of them would silently break the references other
 // documents keep (rc/gl/fa/db/wl), so the caller reloads instead.
-export function mergeEntries(srv, local, base) {
+export function mergeEntries(srv, local, base, pend) {
   const out = new Map(srv.map((x) => [String(x.i), x]));
   const conflicts = [];   // we edited an entry the other device deleted: keep our edit
   const renumbered = [];  // two offline devices picked the same id: ours gets a fresh one
   const localIds = new Set();
+  const fresh = pend || new Set();   // ids this device created while it was offline
   for (const x of local) {
     const id = String(x.i);
     localIds.add(id);
@@ -151,6 +154,14 @@ export function mergeEntries(srv, local, base) {
       }
       continue;
     }
+    // An entry created offline can never be an edit of an entry we have never seen. If another
+    // device already used this id, ours is renumbered instead of overwriting theirs.
+    if (fresh.has(id) && entSig(out.get(id)) !== entSig(x)) {
+      const next = Math.max(0, ...[...out.keys()].map((k) => +k || 0), ...local.map((y) => +y.i || 0)) + 1;
+      out.set(String(next), { ...x, i: next });
+      renumbered.push({ from: +id, to: next });
+      continue;
+    }
     if (b !== entSig(x)) out.set(id, x);
   }
   for (const id of base.keys()) if (!localIds.has(id)) out.delete(id);
@@ -161,9 +172,9 @@ export function mergeEntries(srv, local, base) {
 // What one main-doc write should send. rootMoved means another device changed a
 // field that is not an entry: then our stale copy of those fields must not be
 // written at all, and the caller reloads and asks the user to re-enter the edit.
-export function planMerge({ srvData, localE, baseE, upd, ts, rootBase, nxMin }) {
+export function planMerge({ srvData, localE, baseE, upd, ts, rootBase, nxMin, pending }) {
   const srv = cleanE((srvData || {}).e || []);
-  const r = mergeEntries(srv, localE, baseE);
+  const r = mergeEntries(srv, localE, baseE, pending);
   const nx = Math.max(r.merged.reduce((m, x) => Math.max(m, +x.i || 0), 0) + 1, nxMin || 1);
   const rootMoved = !!rootBase && rootSig(srvData) !== rootBase;
   const payload = rootMoved
@@ -253,8 +264,11 @@ export function cacheLocal() { try { if (S.user) localStorage.setItem(lsKey(S.us
 
 export function loadRoot(raw, fromCache) {
   // only the server copy is a valid base: a cache that still holds unsynced entries would
-  // make them look like the server already has them, and the first merge would drop them
-  if (Array.isArray(raw.e) && !fromCache) S.eBase = eBaseOf(cleanE(raw.e));
+  // make them look like the server already has them, and the first merge would drop them.
+  // While entries are still waiting to be written the base must stay where it was when we last
+  // synced: our local array is the stale copy from before, so a refreshed base would make
+  // another device's entry look like something we deleted and the next write would remove it.
+  if (Array.isArray(raw.e) && !fromCache && !(S.offAdd && S.offAdd.length)) S.eBase = eBaseOf(cleanE(raw.e));
   S.emig = raw.emig === 1; S.lateRaw = S.emig && !fromCache ? raw : null;
   S.mainStore = clean(S.emig && !fromCache ? { ...raw, e: S.ents || (S.mainStore && S.mainStore.e) || [] } : raw);
   S.wl.n = String(raw.wn || 'محفظتي').slice(0, 20);
