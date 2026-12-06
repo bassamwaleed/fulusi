@@ -21,18 +21,28 @@ const now = new Date();
 const daysAgo = (n) => Timestamp.fromMillis(Date.now() - n * 86400000);
 
 // --- /stats: the referral counter exploit
+// The live rules let the counter grow: a first write may claim up to cfg statCreateMax
+// (default 1), and every later write may only grow e by cfg statStep (default 100).
 await t('new account writes stats e=3 (the exploit)', 'deny', () => setDoc(doc(u, 'stats/newbie'), { e: 3, m: 3, d: 3, last: now }));
-await t('new account writes stats e=1 (the counter is frozen)', 'deny', () => setDoc(doc(u, 'stats/newbie'), { e: 1, m: 1, d: 1, last: now }));
 await t('new account writes stats e=0', 'allow', () => setDoc(doc(u, 'stats/newbie'), { e: 0, m: 0, d: 0, last: now }));
-await t('same account bumps e 1->2 (+1) is refused now', 'deny', () => updateDoc(doc(u, 'stats/newbie'), { e: 2, m: 2 }));
+await t('same account grows e 0->1 (the client reporting one entry)', 'allow', () => updateDoc(doc(u, 'stats/newbie'), { e: 1, m: 1 }));
+await t('same account grows e 1->2 (+1)', 'allow', () => updateDoc(doc(u, 'stats/newbie'), { e: 2, m: 2 }));
 await t('same account jumps e 2->5000', 'deny', () => updateDoc(doc(u, 'stats/newbie'), { e: 5000, m: 2 }));
 await t('negative e', 'deny', () => updateDoc(doc(u, 'stats/newbie'), { e: -1 }));
 await t('string e', 'deny', () => updateDoc(doc(u, 'stats/newbie'), { e: '9' }));
-await t('m larger than e is fine now (display only)', 'allow', () => updateDoc(doc(u, 'stats/newbie'), { m: 9 }));
+await t('m larger than e is refused now (m <= e)', 'deny', () => updateDoc(doc(u, 'stats/newbie'), { m: 9 }));
+await t('d larger than e is refused now (d <= e)', 'deny', () => updateDoc(doc(u, 'stats/newbie'), { d: 5 }));
 await t('absurd m', 'deny', () => updateDoc(doc(u, 'stats/newbie'), { m: 1000000 }));
 await t('negative m', 'deny', () => updateDoc(doc(u, 'stats/newbie'), { m: -1 }));
 await t('extra field sneaked in', 'deny', () => updateDoc(doc(u, 'stats/newbie'), { e: 2, extra: 1 }));
 await t('other user writes my stats', 'deny', () => setDoc(doc(db('mallory'), 'stats/newbie'), { e: 1, m: 1, d: 1, last: now }));
+// the two knobs themselves, read from config/app the way the live rules read them
+await env.withSecurityRulesDisabled(async (ctx) => { await setDoc(doc(ctx.firestore(), 'config/app'), { sub: false, statCreateMax: 5, statStep: 10 }); });
+const statCap = db('statcap');
+await t('first stats write at statCreateMax (5)', 'allow', () => setDoc(doc(statCap, 'stats/statcap'), { e: 5, m: 5, d: 2, last: now }));
+await t('first stats write one over statCreateMax (6)', 'deny', () => setDoc(doc(db('statcap2'), 'stats/statcap2'), { e: 6, m: 6, d: 2, last: now }));
+await t('stats grow by exactly statStep (5->15)', 'allow', () => updateDoc(doc(statCap, 'stats/statcap'), { e: 15, m: 6 }));
+await t('stats grow by statStep+1 (15->26)', 'deny', () => updateDoc(doc(statCap, 'stats/statcap'), { e: 26, m: 6 }));
 
 // --- /entries: free-tier cap
 await env.withSecurityRulesDisabled(async (ctx) => {
@@ -97,6 +107,10 @@ await t('new account self-creates with adF: null (the client payload)', 'allow',
 await t('new account self-creates with adF: true', 'deny', () => setDoc(doc(db('freshbool'), 'users/freshbool'), { e: [], nx: 1, lt: 0, adF: true }));
 await t('user sets lt on an existing account', 'deny', () => updateDoc(doc(fresh, 'users/fresh'), { lt: Date.now() }));
 await t('user sets adF on an existing account', 'deny', () => updateDoc(doc(fresh, 'users/fresh'), { adF: { k: 'unlimited', u: Date.now() + 1e9 } }));
+// the live client sends its whole store on every save, and its EMPTY() state carries adF: null
+await t('user re-saves adF: null on a doc that never had adF (the live client)', 'allow', () => updateDoc(doc(fresh, 'users/fresh'), { adF: null }));
+await env.withSecurityRulesDisabled(async (ctx) => { await setDoc(doc(ctx.firestore(), 'users/adfuser'), { e: [], nx: 1, lt: 0, adF: { k: 'unlimited', u: Date.now() + 86400000 } }); });
+await t('user clears a real adF back to null', 'deny', () => updateDoc(doc(db('adfuser'), 'users/adfuser'), { adF: null }));
 await t('user self-creates lifereq marked approved', 'deny', () => setDoc(doc(fresh, 'lifereq/fresh'), { uid: 'fresh', email: 'x@y.z', at: Date.now(), status: 'approved' }));
 await t('user self-creates lifereq as pending', 'allow', () => setDoc(doc(fresh, 'lifereq/fresh'), { uid: 'fresh', email: 'x@y.z', at: Date.now(), status: 'pending' }));
 await t('user approves their own pending request', 'deny', () => updateDoc(doc(fresh, 'lifereq/fresh'), { status: 'approved' }));
@@ -137,13 +151,50 @@ await t('user creates their own life request as pending', 'allow', () => setDoc(
 await t('user creates a life request for someone else', 'deny', () => setDoc(doc(lifeUser, 'lifereq/other'), { uid: 'other', email: 'a@b.c', at: Date.now(), status: 'pending' }));
 await t('user creates a life request already approved', 'deny', () => setDoc(doc(lifeUser, 'lifereq/lifeuser2'), { uid: 'lifeuser', email: 'a@b.c', at: Date.now(), status: 'approved' }));
 await t('rejected user re-requests', 'allow', () => setDoc(doc(db('rejected-guy'), 'lifereq/rejected-guy'), { uid: 'rejected-guy', email: 'r@y.z', at: Date.now(), status: 'pending' }));
-await t('user reads their own life grant', 'allow', () => setDoc(doc(lifeUser, 'life/lifeuser'), { uid: 'lifeuser', email: 'a@b.c', at: Date.now(), by: 'btn' }));
+await t('user self-creates a life grant (closed now)', 'deny', () => setDoc(doc(lifeUser, 'life/lifeuser'), { uid: 'lifeuser', email: 'a@b.c', at: Date.now(), by: 'btn' }));
 await t('user writes a life grant for someone else', 'deny', () => setDoc(doc(lifeUser, 'life/other'), { uid: 'other', email: 'a@b.c', at: Date.now(), by: 'btn' }));
 await t('user writes a life grant with an invented source', 'deny', () => setDoc(doc(lifeUser, 'life/lifeuser2'), { uid: 'lifeuser', email: 'a@b.c', at: Date.now(), by: 'admin' }));
 await t('user redeems an unused code', 'allow', () => updateDoc(doc(lifeUser, 'lifecodes/FREE-CODE'), { usedUid: 'lifeuser', usedEmail: 'a@b.c', usedAt: Date.now() }));
 await t('user redeems an already used code', 'deny', () => updateDoc(doc(db('second'), 'lifecodes/USED-CODE'), { usedUid: 'second', usedEmail: 's@b.c', usedAt: Date.now() }));
 await t('user rewrites other fields of a code', 'deny', () => updateDoc(doc(db('third'), 'lifecodes/FREE-CODE'), { created: 'me' }));
 await t('signed-out visitor reads a code', 'deny', () => { const anon = env.unauthenticatedContext().firestore(); return updateDoc(doc(anon, 'lifecodes/USED-CODE'), { usedUid: 'x', usedEmail: 'x@y.z', usedAt: 1 }); });
+
+// --- group A: life grant, admin lt, lifecodes, push cap, isLife
+await env.withSecurityRulesDisabled(async (ctx) => {
+  const a = ctx.firestore();
+  await setDoc(doc(a, 'config/admin'), { uid: 'adm' });
+  await setDoc(doc(a, 'config/app'), { sub: true, trial: 14, freeMaxTx: 3, refDays: 7, refMinTx: 3 });
+  await setDoc(doc(a, 'users/target'), { e: [], nx: 1, lt: 0, th: 'auto' });
+  await setDoc(doc(a, 'users/member'), { e: [1, 2, 3, 4, 5], nx: 6, lt: 1 });
+  await setDoc(doc(a, 'users/plain'), { e: [1, 2, 3], nx: 4, lt: 0 });
+  await setDoc(doc(a, 'lifecodes/CODE-A'), { created: 'admin' });
+  await setDoc(doc(a, 'push/pu'), { tokens: ['a'], tz: 'Africa/Cairo' });
+});
+const adm = db('adm'), tgt = db('target'), mem = db('member'), pl = db('plain');
+await t('user writes lt:1 on their own doc', 'deny', () => updateDoc(doc(tgt, 'users/target'), { lt: 1 }));
+await t('new account creates its doc with lt:1', 'deny', () => setDoc(doc(db('brandnew'), 'users/brandnew'), { e: [], nx: 1, lt: 1 }));
+await t('admin sets lt on another user', 'allow', () => updateDoc(doc(adm, 'users/target'), { lt: Date.now() }));
+await t('admin edits another field of a user doc', 'deny', () => updateDoc(doc(adm, 'users/target'), { th: 'dark' }));
+await t('admin sets lt together with another field', 'deny', () => updateDoc(doc(adm, 'users/target'), { lt: 5, th: 'dark' }));
+await t('plain user sets lt on someone else', 'deny', () => updateDoc(doc(pl, 'users/target'), { lt: 9 }));
+await t('admin creates a life grant with n', 'allow', () => setDoc(doc(adm, 'life/target'), { uid: 'target', email: 'a@b.c', at: 1, by: 'admin', n: 7 }));
+await t('user creates own life grant by btn', 'deny', () => setDoc(doc(db('lf1'), 'life/lf1'), { uid: 'lf1', email: 'a@b.c', at: 1, by: 'btn' }));
+await t('user creates own life grant by code', 'deny', () => setDoc(doc(db('lf2'), 'life/lf2'), { uid: 'lf2', email: 'a@b.c', at: 1, by: 'code' }));
+await t('user marks a code with another uid', 'deny', () => updateDoc(doc(db('lf3'), 'lifecodes/CODE-A'), { usedUid: 'someone-else', usedEmail: 'x@y.z', usedAt: 1 }));
+await t('user marks a code with their own uid', 'allow', () => updateDoc(doc(db('lf3'), 'lifecodes/CODE-A'), { usedUid: 'lf3', usedEmail: 'x@y.z', usedAt: 1 }));
+await t('push: 5 tokens', 'allow', () => setDoc(doc(db('p5'), 'push/p5'), { tokens: ['1','2','3','4','5'], tz: 'Africa/Cairo' }));
+// the live client only ever appends tokens (arrayUnion) and never prunes, so the cap is 8
+// and the worker still sends to the first 5
+await t('push: 8 tokens (the cap)', 'allow', () => setDoc(doc(db('p8'), 'push/p8'), { tokens: ['1','2','3','4','5','6','7','8'] }));
+await t('push: 9 tokens', 'deny', () => setDoc(doc(db('p9'), 'push/p9'), { tokens: ['1','2','3','4','5','6','7','8','9'] }));
+await t('push: tokens not a list', 'deny', () => setDoc(doc(db('pn'), 'push/pn'), { tokens: 'abc' }));
+await t('push: tz too long', 'deny', () => setDoc(doc(db('pz'), 'push/pz'), { tokens: ['1'], tz: 'x'.repeat(41) }));
+await t('push update to 8 tokens (arrayUnion appends)', 'allow', () => updateDoc(doc(db('pu'), 'push/pu'), { tokens: ['a','2','3','4','5','6','7','8'] }));
+await t('push update to 9 tokens', 'deny', () => updateDoc(doc(db('pu'), 'push/pu'), { tokens: ['1','2','3','4','5','6','7','8','9'] }));
+await t('push update to 2 tokens', 'allow', () => updateDoc(doc(db('pu'), 'push/pu'), { tokens: ['1','2'] }));
+await t('life member over the cap adds an entry (sub on)', 'allow', () => updateDoc(doc(mem, 'users/member'), { e: [1, 2, 3, 4, 5, 6] }));
+await t('plain user over the cap adds an entry (sub on)', 'deny', () => updateDoc(doc(pl, 'users/plain'), { e: [1, 2, 3, 4] }));
+await t('life member writes lt higher on self', 'deny', () => updateDoc(doc(mem, 'users/member'), { lt: 99 }));
 
 await env.cleanup();
 const failed = results.filter((r) => !r.ok);

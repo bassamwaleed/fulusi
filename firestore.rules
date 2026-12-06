@@ -9,8 +9,12 @@ service cloud.firestore {
     function graceMs() {
       return get(/databases/$(database)/documents/config/app).data.get('grace', 0) * 86400000;
     }
+    function isLife(uid) {
+      return exists(/databases/$(database)/documents/users/$(uid))
+        && get(/databases/$(database)/documents/users/$(uid)).data.get('lt', 0) > 0;
+    }
     function hasAccess(uid) {
-      return !exists(/databases/$(database)/documents/config/app)
+      return isLife(uid) || !exists(/databases/$(database)/documents/config/app)
         || get(/databases/$(database)/documents/config/app).data.sub != true
         || (exists(/databases/$(database)/documents/subs/$(uid)) && (
           get(/databases/$(database)/documents/subs/$(uid)).data.plan == 'free'
@@ -39,6 +43,7 @@ service cloud.firestore {
     function underTxLimit(uid) {
       return cfgGet('sub', false) != true
         || hasFeat(uid, 'unlimited')
+        || isLife(uid)
         || (exists(/databases/$(database)/documents/users/$(uid))
           && get(/databases/$(database)/documents/users/$(uid)).data.get('e', []).size() < cfgGet('freeMaxTx', 300));
     }
@@ -58,7 +63,7 @@ service cloud.firestore {
       allow update: if request.auth != null && request.auth.uid == uid && notBanned(uid)
         && request.resource.data.get('emig', 0) >= resource.data.get('emig', 0)
         // entitlement fields are never client-writable; lt only via an approved request or a redeemed code
-        && (!request.resource.data.keys().hasAny(['adF']) || request.resource.data.adF == resource.data.get('adF', {'k': '', 'u': 0}) || isAdmin())
+        && (!request.resource.data.keys().hasAny(['adF']) || request.resource.data.adF == resource.data.get('adF', null) || isAdmin())
         && (!request.resource.data.keys().hasAny(['lt']) || request.resource.data.lt == resource.data.get('lt', 0)
           || (exists(/databases/$(database)/documents/lifereq/$(uid))
             && get(/databases/$(database)/documents/lifereq/$(uid)).data.status == 'approved')
@@ -70,8 +75,12 @@ service cloud.firestore {
         // the free plan is capped only when the entries array actually changes
         && (cfgGet('sub', false) != true
           || hasFeat(uid, 'unlimited')
+          || isLife(uid)
           || request.resource.data.get('e', []) == resource.data.get('e', [])
           || request.resource.data.get('e', []).size() <= cfgGet('freeMaxTx', 300));
+      // the admin panel writes lt on another user's doc, and nothing else in that write
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lt']);
       allow delete: if request.auth != null && (request.auth.uid == uid || isAdmin());
       match /entries/{eid} {
         allow read, delete: if request.auth != null && request.auth.uid == uid && notBanned(uid);
@@ -140,11 +149,8 @@ service cloud.firestore {
     match /life/{uid} {
       allow get: if request.auth != null && (request.auth.uid == uid || isAdmin());
       allow list: if isAdmin();
-      allow create: if isAdmin()
-        || (request.auth != null && request.auth.uid == uid
-          && request.resource.data.uid == uid
-          && request.resource.data.keys().hasOnly(['uid', 'email', 'at', 'by', 'code'])
-          && request.resource.data.by in ['btn', 'code']);
+      // only an admin creates a life grant (the founder number n is written by the admin panel)
+      allow create: if isAdmin();
       allow update: if isAdmin();
       allow delete: if isAdmin() || (request.auth != null && request.auth.uid == uid);
     }
@@ -175,6 +181,7 @@ service cloud.firestore {
       allow update: if isAdmin()
         || (request.auth != null
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedUid', 'usedEmail', 'usedAt'])
+          && request.resource.data.usedUid == request.auth.uid
           && resource.data.get('usedUid', '') == '');
     }
 
@@ -182,9 +189,13 @@ service cloud.firestore {
       allow read: if isAdmin() || (request.auth != null && request.auth.uid == uid);
       allow delete: if isAdmin() || (request.auth != null && request.auth.uid == uid);
       allow create: if request.auth != null && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['tokens', 'tz']);
+        && request.resource.data.keys().hasOnly(['tokens', 'tz'])
+        && request.resource.data.tokens is list && request.resource.data.tokens.size() <= 8
+        && (!('tz' in request.resource.data) || (request.resource.data.tz is string && request.resource.data.tz.size() <= 40));
       allow update: if isAdmin() || (request.auth != null && request.auth.uid == uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['tokens', 'tz']));
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['tokens', 'tz'])
+        && request.resource.data.tokens is list && request.resource.data.tokens.size() <= 8
+        && (!('tz' in request.resource.data) || (request.resource.data.tz is string && request.resource.data.tz.size() <= 40)));
     }
     match /bc/{id} {
       allow read, write: if isAdmin();
@@ -195,16 +206,20 @@ service cloud.firestore {
       // entry, and every later write may only grow e by cfg statStep (default 100).
       allow create: if request.auth != null && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['e', 'm', 'd', 'last'])
-        && request.resource.data.e is int && request.resource.data.e == 0
-        && request.resource.data.m is int && request.resource.data.m >= 0 && request.resource.data.m <= 100000
-        && request.resource.data.d is int && request.resource.data.d >= 0 && request.resource.data.d <= 100000;
+        && request.resource.data.e is int && request.resource.data.e >= 0
+        && request.resource.data.e <= cfgGet('statCreateMax', 1)
+        && request.resource.data.m is int && request.resource.data.m >= 0
+        && request.resource.data.m <= request.resource.data.e
+        && request.resource.data.d is int && request.resource.data.d >= 0
+        && request.resource.data.d <= request.resource.data.e;
       allow update: if request.auth != null && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['e', 'm', 'd', 'last'])
-        && request.resource.data.e is int
-        // e is a display counter: the client can never raise it
-        && request.resource.data.e == resource.data.e
-        && request.resource.data.m is int && request.resource.data.m >= 0 && request.resource.data.m <= 100000
-        && request.resource.data.d is int && request.resource.data.d >= 0 && request.resource.data.d <= 100000;
+        && request.resource.data.e is int && request.resource.data.e >= resource.data.e
+        && request.resource.data.e - resource.data.e <= cfgGet('statStep', 100)
+        && request.resource.data.m is int && request.resource.data.m >= 0
+        && request.resource.data.m <= request.resource.data.e
+        && request.resource.data.d is int && request.resource.data.d >= 0
+        && request.resource.data.d <= request.resource.data.e;
       allow delete: if isAdmin() || (request.auth != null && request.auth.uid == uid);
     }
     match /presence/{uid} {
