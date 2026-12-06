@@ -70,10 +70,16 @@ service cloud.firestore {
     match /errlog/{id} {
       allow read: if isAdmin();
       allow create: if request.auth != null
-        && request.resource.data.keys().hasOnly(['by', 'msg', 'at'])
+        && request.resource.data.keys().hasOnly(['by', 'msg', 'at', 'ver', 'file', 'line'])
         && request.resource.data.by == request.auth.uid
         && request.resource.data.msg is string
         && request.resource.data.msg.size() <= 200
+        && request.resource.data.get('ver', '') is string
+        && request.resource.data.get('ver', '').size() <= 40
+        && request.resource.data.get('file', '') is string
+        && request.resource.data.get('file', '').size() <= 80
+        && request.resource.data.get('line', 0) is int
+        && request.resource.data.get('line', 0) >= 0
         && request.resource.data.at == request.time;
       allow update, delete: if false;
     }

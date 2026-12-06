@@ -61,6 +61,13 @@ await env.withSecurityRulesDisabled(async (ctx) => { await setDoc(doc(ctx.firest
 await t('legit claim: referrer old enough, enough activity', 'allow', () => setDoc(doc(claimer, 'refclm/claimer'), { by: 'friend', at: serverTimestamp() }));
 await t('claim cannot be updated afterwards', 'deny', () => updateDoc(doc(claimer, 'refclm/claimer'), { by: 'other' }));
 
+
+// --- /errlog: diagnostics stay capped but now carry file, line and version
+await t('error log with file, line and version', 'allow', () => addDoc(collection(u, 'errlog'), { by: 'newbie', msg: 'general:unknown @core03.js:42 v2.0.0', ver: '2.0.0', file: 'core03.js', line: 42, at: serverTimestamp() }));
+await t('error log with a 300-char message', 'deny', () => addDoc(collection(u, 'errlog'), { by: 'newbie', msg: 'x'.repeat(300), at: serverTimestamp() }));
+await t('error log with an extra field', 'deny', () => addDoc(collection(u, 'errlog'), { by: 'newbie', msg: 'general:unknown', stack: 'sneaky', at: serverTimestamp() }));
+await t('error log in someone else name', 'deny', () => addDoc(collection(u, 'errlog'), { by: 'mallory', msg: 'general:unknown', at: serverTimestamp() }));
+
 await env.cleanup();
 const failed = results.filter((r) => !r.ok);
 console.log(results.map((r) => r.line).join('\n'));

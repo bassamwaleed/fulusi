@@ -187,14 +187,32 @@ export const ERR_OPS = { commit: 1, promise: 1, migrate: 1, general: 1 };
 
 export const ERR_CODES = { 'permission-denied': 1, 'unavailable': 1, 'not-found': 1, 'unauthenticated': 1, 'already-exists': 1, 'resource-exhausted': 1, 'failed-precondition': 1, 'aborted': 1, 'invalid-argument': 1, 'deadline-exceeded': 1, 'cancelled': 1, 'internal': 1, 'script-error': 1, 'unknown': 1 };
 
+export const APPVER = (() => { try { return typeof __APPVER__ === 'string' ? __APPVER__ : 'dev'; } catch (e) { return 'dev'; } })();
+
+// Where the error came from: prefer the real event fields, fall back to the
+// first frame of the stack, so the log names a file and a line instead of "unknown".
+function errWhere(raw) {
+  const ev = raw && raw.ev;
+  const stack = String((raw && (raw.stack || (raw.error && raw.error.stack))) || (ev && ev.error && ev.error.stack) || '');
+  const hit = stack.match(/(?:https?:\/\/[^\s)]+\/)?([\w.-]+\.js):(\d+):(\d+)/);
+  const file = String((ev && ev.filename) || (raw && raw.file) || (hit && hit[1]) || '').slice(-80);
+  const line = +((ev && ev.lineno) || (raw && raw.line) || (hit && hit[2]) || 0) || 0;
+  return { file, line };
+}
+
 export function logErr(op, raw) {
   if (!S.user || S.errLogged >= 3) return;
   const o = ERR_OPS[op] ? op : 'general';
   let c = String((raw && raw.code) || '').replace(/^[a-z-]+\//, '');
-  if (!c) c = /script error/i.test(String((raw && raw.message) || raw || '')) ? 'script-error' : 'unknown';
+  if (!c) c = /script error/i.test(String((raw && (raw.message || (raw.ev && raw.ev.message))) || raw || '')) ? 'script-error' : 'unknown';
   if (!ERR_CODES[c]) c = 'unknown';
   S.errLogged++;
-  try { setDoc(doc(collection(S.db, 'errlog')), { by: S.user.uid, msg: o + ':' + c, at: serverTimestamp() }).catch(() => {}); } catch (e) {}
+  const w = errWhere(raw);
+  const shortFile = w.file ? w.file.split('/').pop() : '';
+  const msg = (o + ':' + c + (shortFile ? ' @' + shortFile + ':' + w.line : '') + ' v' + APPVER).slice(0, 200);
+  try {
+    setDoc(doc(collection(S.db, 'errlog')), { by: S.user.uid, msg, ver: APPVER, file: w.file, line: w.line, at: serverTimestamp() }).catch(() => {});
+  } catch (e) {}
 }
 
 export async function save(next) {

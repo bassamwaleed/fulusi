@@ -39,9 +39,9 @@ try { const x = JSON.parse(localStorage.getItem(ADKEY) || 'null'); if (x && x.no
 
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkAdmin(); });
 
-window.addEventListener('error', (ev) => logErr('general', ev.error || ev.message));
+window.addEventListener('error', (ev) => logErr('general', ev.error ? { message: ev.message, stack: ev.error.stack, ev } : { message: ev.message, ev }));
 
-window.addEventListener('unhandledrejection', (ev) => logErr('promise', ev.reason));
+window.addEventListener('unhandledrejection', (ev) => logErr('promise', { message: ev.reason && ev.reason.message, code: ev.reason && ev.reason.code, stack: ev.reason && ev.reason.stack }));
 
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); S.installEv = e; if (S.user && S.loaded && S.tab === 'settings') render(); });
 

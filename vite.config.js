@@ -1,5 +1,9 @@
 import { defineConfig } from 'vite';
-import { readdirSync, existsSync } from 'node:fs';
+import { readdirSync, existsSync, readFileSync } from 'node:fs';
+
+const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
+const sha = (process.env.VERCEL_GIT_COMMIT_SHA || '').slice(0, 7);
+const APPVER = pkg.version + (sha ? '+' + sha : '-local');
 
 // Every page in the repo is an entry: Vite hashes the JS/CSS they reference and
 // copies the HTML into dist/ with the hashed names wired in.
@@ -9,6 +13,7 @@ const input = Object.fromEntries([...pages, ...blog].map((f) => [f.replace(/\.ht
 
 export default defineConfig({
   publicDir: 'static',
+  define: { __APPVER__: JSON.stringify(APPVER) },
   build: {
     outDir: 'dist',
     emptyOutDir: true,
