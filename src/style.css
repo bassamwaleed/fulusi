@@ -245,3 +245,12 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 
 body.gated .tabbar{display:none!important}
 body.gated{padding-bottom:0!important}
+
+/* review fixes */
+.dtop .chips .chip.on{background:var(--card)!important;color:var(--ink)!important;border-color:var(--line)!important;box-shadow:0 1px 3px rgba(0,0,0,.12);font-weight:700}
+.sheetfoot{position:sticky;bottom:0;background:var(--card);padding-top:8px;padding-bottom:calc(6px + env(safe-area-inset-bottom));z-index:3}
+.md .mdb{max-height:38vh;overflow:auto;-webkit-overflow-scrolling:touch}
+.auth2 a{color:var(--ink2);text-decoration:none;border-bottom:1px solid var(--line)}
+.auth2 .link{text-decoration:none;border-bottom:1px solid var(--line);padding-bottom:1px}
+#tour .tr-skip{position:absolute;top:0;left:0;background:none!important;border:0!important;color:var(--ink3)!important;font:inherit!important;font-size:15px!important;padding:10px 6px!important}
+@media (min-width:900px){.tabbar{max-width:760px;margin-inline:auto;bottom:12px;border:1px solid var(--line);border-radius:18px}}
