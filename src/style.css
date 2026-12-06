@@ -254,3 +254,9 @@ body.gated{padding-bottom:0!important}
 .auth2 .link{text-decoration:none;border-bottom:1px solid var(--line);padding-bottom:1px}
 #tour .tr-skip{position:absolute;top:0;left:0;background:none!important;border:0!important;color:var(--ink3)!important;font:inherit!important;font-size:15px!important;padding:10px 6px!important}
 @media (min-width:900px){.tabbar{max-width:760px;margin-inline:auto;bottom:12px;border:1px solid var(--line);border-radius:18px}}
+
+/* standalone subscription gate: no app chrome at all */
+.gwrap{max-width:560px;margin:0 auto;padding:22px 18px 44px}
+.glogo{display:flex;align-items:center;justify-content:center;gap:10px;margin:6px 0 18px}
+.glogo img{border-radius:18px;display:block;box-shadow:0 6px 18px rgba(42,111,92,.18)}
+.glogo b{font-size:22px}
