@@ -236,18 +236,32 @@ export function shell(body) {
     <nav class="tabbar">${TABS.map(([k, l, i], n) => (n === 2 ? `<span class="tabadd"><button id="fab" type="button" aria-label="سجّل حركة">${ic('plus')}</button><small>سجّل</small></span>` : '') + `<a href="#${k}" class="${(S.tab.startsWith('setup') ? 'home' : S.tab) === k ? 'on' : ''}"><i class="tic">${ic(i)}</i><span>${l}${k === 'wish' && wlAvail().length ? ' •' : ''}</span></a>`).join('')}</nav>${menu}`;
   if ($('#out')) $('#out').onclick = async () => {
     const outBtn = $('#out'); if (outBtn && outBtn.dataset.busy) return; if (outBtn) outBtn.dataset.busy = '1';
+    // Signing out must always land on the sign-in screen. A dead network used to leave the
+    // page sitting on the start screen, so every wait here is bounded and a watchdog
+    // navigates even if the SDK never answers.
+    let gone = false;
+    const leave = () => {
+      if (gone) return; gone = true;
+      // Land on the sign-in screen, not the create-account screen, and drop any
+      // error text left over from before the sign-out.
+      S.authErr = ''; S.authMode = 'in'; S.authWanted = true; S.guest = false;
+      try { localStorage.setItem(SIGNIN_FLAG, '1'); } catch (e) {}
+      try { location.replace('./'); } catch (e) {}
+    };
+    const watchdog = setTimeout(leave, 8000);
     try { await Promise.race([waitForPendingWrites(S.db), new Promise((r) => setTimeout(r, 2500))]); } catch (e) {}
-    if (!navigator.onLine && !confirm('النت واقف. لو سجلت خروج دلوقتي، أي حاجة لسه ما اتحفظتش على حسابك ممكن تضيع. تحب تكمل؟')) { if (outBtn) delete outBtn.dataset.busy; return; }
-    try { await signOut(auth); } catch (e) { if (outBtn) delete outBtn.dataset.busy; toast('مقدرناش نسجل الخروج، جرّب تاني.'); return; }
-    try { Object.keys(localStorage).forEach((k) => { if (/^fulusi/.test(k)) localStorage.removeItem(k); }); } catch (e) {}
-    try { Object.keys(sessionStorage).forEach((k) => { if (/^fulusi/.test(k)) sessionStorage.removeItem(k); }); } catch (e) {}
-    try { if (window.caches) { const ks = await caches.keys(); await Promise.all(ks.map((k) => caches.delete(k))); } } catch (e) {}
-    try { if (indexedDB.databases) { const dbs = await indexedDB.databases(); dbs.forEach((d) => { if (d && d.name) { try { indexedDB.deleteDatabase(d.name); } catch (e) {} } }); } } catch (e) {}
-    // Land on the sign-in screen, not the create-account screen, and drop any
-    // error text left over from before the sign-out.
-    S.authErr = ''; S.authMode = 'in'; S.authWanted = true; S.guest = false;
-    try { localStorage.setItem(SIGNIN_FLAG, '1'); } catch (e) {}
-    try { location.replace('./'); } catch (e) {}
+    if (!navigator.onLine && !confirm('النت واقف. لو سجلت خروج دلوقتي، أي حاجة لسه ما اتحفظتش على حسابك ممكن تضيع. تحب تكمل؟')) { clearTimeout(watchdog); if (outBtn) delete outBtn.dataset.busy; return; }
+    try { await Promise.race([signOut(auth), new Promise((r) => setTimeout(r, 4000))]); } catch (e) {}
+    // Clear only this account's copy and its notification counters. The guest copy, the theme
+    // and the tour flag belong to the device: wiping them lost data and reset the theme, and
+    // deleting the Firestore IndexedDB while it was open blocked the next boot.
+    try {
+      const keep = /^(fulusi\.guest|fulusi\.th|fulusi\.pt|fls\.)/;
+      Object.keys(localStorage).forEach((k) => { if (/^fulusi/.test(k) && !keep.test(k) && !/^fulusi\.nt\.x/.test(k)) localStorage.removeItem(k); });
+    } catch (e) {}
+    try { Object.keys(sessionStorage).forEach((k) => { if (/^fulusi/.test(k) && !/^(fulusi\.guest|fulusi\.th)/.test(k)) sessionStorage.removeItem(k); }); } catch (e) {}
+    clearTimeout(watchdog);
+    leave();
   };
   if ($('#acbtn')) $('#acbtn').onclick = () => { S.acctOpen = true; render(); };
   if ($('#wchip')) $('#wchip').onclick = () => { S.wdd = !S.wdd; render(); };
