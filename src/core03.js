@@ -227,7 +227,6 @@ export function authMsg(e) {
 export const TABS = [['home', 'الرئيسية', 'home'], ['debts', 'الديون', 'wallet'], ['wish', 'المؤجلة', 'bag'], ['reports', 'التقارير', 'chart'], ['settings', 'الإعدادات', 'sliders']];
 
 export function shell(body) {
-  if (!S.user) body = '<div class="gbar"><span>وضع التجربة: بياناتك على جهازك بس، وحركاتك هتتنقل لحسابك لما تسجّل.</span><button type="button" data-gup>إنشاء حساب</button></div>' + body;
   if (S.cfg && S.cfg.maint && S.cfg.maint.on && !S.isAdm && S.user) { app.innerHTML = '<div class="wrap"><div class="banner" style="margin:24px 0"><b>صيانة مؤقتة</b><span>' + esc((S.cfg.maint && S.cfg.maint.msg) || 'التطبيق تحت الصيانة، نرجع بعد شوية إن شاء الله.') + '</span></div></div>'; checkAdmin(); return; }
   const s = stats(S.THIS);
   const na = ntAlerts().length, ini = esc(String(S.user ? (S.user.displayName || S.user.email || 'ف') : 'ض').trim().charAt(0).toUpperCase()), ish = S.tab === 'home';

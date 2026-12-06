@@ -147,10 +147,12 @@ function renderBase() {
   if (gateNeeded()) return gateView();
   syncCats(); refreshClock();
   applyTheme();
-  if (!S.user && !(S.guest && !S.authWanted)) { S.sh = null; drawSheet(); authView(); const gc = $('.a2-card'); if (gc && S.guest) { const b = document.createElement('p'); b.style.cssText = 'text-align:center;margin:16px 0 0'; b.innerHTML = '<button class="btn sec" id="gback" type="button" style="min-height:44px">كمّل من غير حساب</button>'; gc.after(b); $('#gback').onclick = () => { S.authWanted = false; render(); }; } return; }
+  if (!S.user) { S.sh = null; drawSheet(); authView(); return; }
   guestImport(); if (!S.user) setTimeout(maybeTour, 0);
   if (!S.loaded) { if (!$('.boot')) app.innerHTML = LOADER(LOADLINES[Math.floor(Math.random() * LOADLINES.length)]); return; }
-  if (S.user && !lifeOn() && !S.store.ltSeen && !S.lifeShown) { S.lifeShown = true; S.mainStore = { ...S.mainStore, ltSeen: 1 }; if (S.aw === 'main') S.store = S.mainStore; commit(['main']); if (S.tab !== 'life') { location.hash = '#life'; return; } }
+  const gated = !!S.user && ((!lifeOn() && !S.mainStore.ltReq) || S.lifeProc);
+  if (gated !== S.gated) { S.gated = gated; try { document.body.classList.toggle('gated', gated); } catch (e) {} }
+  if (gated) { S.sh = null; drawSheet(); lifeView(); return; }
   if (S.tab === 'shared') { location.hash = '#debts'; return; }
   if (S.tab === 'setup:gm') { S.dform.w = 'gm'; location.hash = '#debts'; return; }
   if (S.tab === 'log') { S.rtab = 'moves'; location.hash = '#reports'; return; }

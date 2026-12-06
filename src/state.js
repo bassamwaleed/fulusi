@@ -57,6 +57,8 @@ S.admMsg = '';
 S.pvAs = '';
 
 S.lifeShown = false;
+S.gated = false;
+S.lifeProc = false;
 S.lifeMsg = '';
 
 S.lifeReq = null;

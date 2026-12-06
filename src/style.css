@@ -242,3 +242,6 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 .empty p{color:var(--ink2);font-size:13px;line-height:1.7;margin:0 0 12px}
 .empty .btn{min-width:190px}
 .gsrc{display:block;color:var(--ink3);font-size:13px;margin-top:2px}
+
+body.gated .tabbar{display:none!important}
+body.gated{padding-bottom:0!important}
