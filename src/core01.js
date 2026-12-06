@@ -259,7 +259,7 @@ export function featOk(k) {
 }
 
 export function lockCard(k) {
-  return `<div class="card" style="background:#f7f3ea;border-style:dashed"><div class="row"><div style="font-size:22px">🔒</div><div style="flex:1"><b style="font-size:13.5px">${FN[k] || k} <span class="chip">Pro</span></b><div class="sub" style="font-size:13px">الميزة دي للمشتركين — أو افتحها يوم كامل بإعلان قصير</div></div></div><div class="srow2" style="margin-top:10px"><a class="btn" style="text-decoration:none;text-align:center" href="#pro">اشترك ✨</a>${S.cfg && S.cfg.wad !== false ? `<button class="btn sec" type="button" onclick="watchAd('${k}')">🎬 افتحها يوم</button>` : ''}</div></div>`;
+  return `<div class="card" style="background:#f7f3ea;border-style:dashed"><div class="row"><div style="font-size:22px">🔒</div><div style="flex:1"><b style="font-size:13.5px">${FN[k] || k} <span class="chip">Pro</span></b><div class="sub" style="font-size:13px">الميزة دي للمشتركين — أو افتحها يوم كامل بإعلان قصير</div></div></div><div class="srow2" style="margin-top:10px"><a class="btn" style="text-decoration:none;text-align:center" href="#pro">اشترك ✨</a>${S.cfg && S.cfg.wad !== false ? `<button class="btn sec" type="button" data-wad="${esc(k)}">🎬 افتحها يوم</button>` : ''}</div></div>`;
 }
 
 export function pfOn(k) { if (!S.cfg || !S.cfg.pf) return true; return S.cfg.pf[k] !== false; }

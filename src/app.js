@@ -65,6 +65,7 @@ document.addEventListener('click', (e) => {
 
 try { const st = document.createElement('style'); st.textContent = '.qline .mic{flex:0 0 48px;width:48px;height:48px;padding:0;box-sizing:border-box;transition:background .15s,color .15s,box-shadow .15s}.qline .mic .ic{width:22px;height:22px}.qline .mic.on{background:var(--tealbg);color:var(--ink);box-shadow:inset 0 0 0 2px var(--teal)}.qline .mic:active{transform:scale(.96)}'; document.head.appendChild(st); } catch (e) {}
 
+document.addEventListener('click', (e) => { const t = e.target && e.target.closest ? e.target : null; if (!t) return; const w = t.closest('[data-wad]'); if (w) { watchAd(w.dataset.wad); return; } const r = t.closest('[data-bootretry]'); if (r) bootRetry(); });
 document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-gup]'); if (b && !S.user) { S.authMode = 'up'; S.authWanted = true; S.acctOpen = false; render(); } });
 
 document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#tourbtn')) maybeTour(true); });

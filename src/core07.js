@@ -181,7 +181,7 @@ export function armBoot() {
   S.bootT = setTimeout(() => {
     const b = $('.boot'); if (!b) return;
     if (navigator.onLine === false || S.bootFails > 0) {
-      b.innerHTML = '<p class="bl">مفيش اتصال بالنت دلوقتي، ومش نقدر نحمّل أو نأكد بياناتك لحد ما النت يرجع.</p><p><button class="btn" type="button" onclick="bootRetry()">حاول تاني</button></p>';
+      b.innerHTML = '<p class="bl">مفيش اتصال بالنت دلوقتي، ومش نقدر نحمّل أو نأكد بياناتك لحد ما النت يرجع.</p><p><button class="btn" type="button" data-bootretry="1">حاول تاني</button></p>';
     } else { armBoot(); }
   }, 9000);
 }
