@@ -110,7 +110,7 @@ S.offPending = false;   // saved on the device while offline, still waiting for 
 S.offAdd = [];          // the entries created while offline, still waiting for that merge
 S.entPend = new Map();  // split mode: entries changed here and not yet confirmed by the server
 
-S.admX = { push: [], bc: [], stats: [], fb: [], log: [], pres: [], banned: [], err: [], life: [], codes: [], req: [] };
+S.admX = { push: [], bc: [], stats: [], fb: [], log: [], pres: [], banned: [], err: [], life: [], codes: [], req: [], users: [] };
 
 S.admNo = 0;
 
@@ -220,6 +220,7 @@ S.adel = { s: 0, msg: '', busy: false };
 
 S.fastMsg = false;
 S.admQ = '';
+S.admUQ = '';
 
 S.admSec = '';
 

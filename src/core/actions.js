@@ -161,7 +161,7 @@ export function bindPush() {
 
 export async function admLoad() {
   const grab = async (name, key) => { try { const sn = await getDocs(collection(S.db, name)); S.admX[key] = sn.docs.map((x) => ({ id: x.id, ...x.data() })); } catch (e) {} };
-  await Promise.all([grab('push', 'push'), grab('bc', 'bc'), grab('stats', 'stats'), grab('feedback', 'fb'), grab('admlog', 'log'), grab('presence', 'pres'), grab('banned', 'banned'), grab('errlog', 'err'), grab('life', 'life'), grab('lifereq', 'req')]);
+  await Promise.all([grab('push', 'push'), grab('bc', 'bc'), grab('stats', 'stats'), grab('feedback', 'fb'), grab('admlog', 'log'), grab('presence', 'pres'), grab('banned', 'banned'), grab('errlog', 'err'), grab('life', 'life'), grab('lifereq', 'req'), grab('users', 'users')]);
   await loadVQ(); await loadVRules(true);
 }
 

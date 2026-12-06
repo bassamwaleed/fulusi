@@ -182,7 +182,7 @@ export function feedbackView() {
   };
 }
 
-export const ADMENU = [['', '🏠', 'الرئيسية'], ['subs', '👥', 'الاشتراكات'], ['life', '💚', 'مدى الحياة'], ['req', '📨', 'طلبات مدى الحياة'], ['money', '💰', 'الربح'], ['notif', '🔔', 'الإشعارات'], ['stats', '📊', 'الإحصائيات'], ['inbox', '💬', 'الرسائل'], ['log', '📋', 'السجل'], ['voice', '🎙', 'تصحيح الصوت'], ['tools', '🛠', 'الأدوات']];
+export const ADMENU = [['', '🏠', 'الرئيسية'], ['life', '💚', 'مدى الحياة'], ['req', '📨', 'طلبات مدى الحياة'], ['users', '👤', 'الحسابات'], ['subs', '👥', 'الاشتراكات'], ['stats', '📊', 'الإحصائيات'], ['money', '💰', 'الربح'], ['notif', '🔔', 'الإشعارات'], ['inbox', '💬', 'الرسائل'], ['log', '📋', 'السجل'], ['voice', '🎙', 'تصحيح الصوت'], ['tools', '🛠', 'الأدوات']];
 
 export function admMenuHtml() {
   return `<div class="achips">${ADMENU.map(([k, i, l]) => `<button type="button" class="chip ${S.admSec === k ? 'on' : ''}" data-asec="${k}">${i} ${l}</button>`).join('')}</div>`;
@@ -219,17 +219,68 @@ export function bindReqAdmin() {
   });
 }
 
+// Timestamps here come as millis, Firestore Timestamps or nothing at all. tms() falls back to
+// "now" for a missing value, which would wreck every max(), so guard before using it.
+const msOf = (v) => (!v ? 0 : (typeof v.toMillis === 'function' ? v.toMillis() : (typeof v === 'number' ? v : (Date.parse(v) || 0))));
+
+// One read-only row per account, joining users/{uid} with subs, life, presence and stats.
+// The lifetime flag that is really set lives in users/{uid}.lt; the newer life collection is
+// mostly empty, so the list starts from lt and adds whatever life has on top.
+export function admAccounts() {
+  const idx = (arr) => { const m = new Map(); (arr || []).forEach((x) => m.set(x.id, x)); return m; };
+  const U = idx(S.admX.users), L = idx(S.admX.life), P = idx(S.admX.pres), T = idx(S.admX.stats), SB = idx(S.allSubs);
+  const ids = new Set([...U.keys(), ...L.keys(), ...SB.keys()]);
+  return [...ids].map((id) => {
+    const u = U.get(id) || {}, l = L.get(id) || {}, p = P.get(id) || {}, s = SB.get(id) || {}, t = T.get(id) || {};
+    const lt = +u.lt || 0;
+    return {
+      id, lt, life: L.has(id), at: lt > 0 ? lt : (+l.at || 0),
+      act: Math.max(msOf(u.updatedAt), msOf(p.last), msOf(s.last), msOf(t.last)),
+      email: String(l.email || s.email || u.email || ''),
+      name: String(u.nm || u.name || l.name || ''),
+      entries: Array.isArray(u.e) ? u.e.length : 0,
+      emig: u.emig === 1,
+      by: String(l.by || ''), code: String(l.code || ''),
+      plan: String(s.plan || ''),
+    };
+  });
+}
+
+const admName = (a) => a.email || a.id.slice(0, 8);
+
 export function lifeSecHtml() {
   if (S.admSec !== 'life') return '';
-  const lifeRows = (S.admX.life || []).slice().sort((a, b) => tms(b.at) - tms(a.at));
-  const lifeQ = S.admLQ.trim().toLowerCase();
-  const lifeShown = lifeQ ? lifeRows.filter((x) => String(x.email || '').toLowerCase().includes(lifeQ)) : lifeRows;
+  const rows = admAccounts().filter((a) => a.lt > 0 || a.life).sort((a, b) => b.at - a.at || b.act - a.act);
+  const fromLt = rows.filter((a) => a.lt > 0).length, onlyLife = rows.length - fromLt;
+  const q = S.admLQ.trim().toLowerCase();
+  const shown = q ? rows.filter((a) => (a.email + ' ' + a.name + ' ' + a.id).toLowerCase().includes(q)) : rows;
+  const noUsers = !(S.admX.users || []).length;
   return `<section><p class="eyebrow">الإدارة</p><h2>مدى الحياة</h2>
-  <div class="adm-st"><div><b>${lifeRows.length}</b><small>حساب مفعّل</small></div><div><b>${lifeRows.filter((x) => x.by === 'code').length}</b><small>اتفعّل بكود</small></div></div>
-  <label for="lq">دور بالإيميل</label><input id="lq" type="text" dir="ltr" placeholder="name@example.com" value="${esc(S.admLQ)}">
+  <div class="adm-st"><div><b>${rows.length}</b><small>مفعّل مدى الحياة</small></div><div><b>${fromLt}</b><small>من الحساب (lt)</small></div><div><b>${onlyLife}</b><small>من مجموعة life بس</small></div></div>
+  ${noUsers ? '<p class="sub bad" style="font-size:13px">مش قادر أقرا مستندات المستخدمين، فالقايمة ناقصة. محتاج سطر القواعد اللي في الرسالة.</p>' : ''}
+  <label for="lq">دور بالإيميل أو الاسم أو رقم الحساب</label><input id="lq" type="text" dir="ltr" placeholder="name@example.com" value="${esc(S.admLQ)}">
   <p class="sub" id="lmsg" style="min-height:18px">${esc(S.admMsg)}</p>
-  <section><p class="eyebrow">الحسابات المفعّلة</p>${lifeShown.map((x) => `<div class="adm-u"><div><b dir="ltr">${esc(x.email || x.id.slice(0, 8))}</b><small>اتفعّل ${dfmt(x.at)} · ${x.by === 'code' ? 'بالكود' : x.by === 'admin' ? 'تفعيل يدوي من الأدمن' : 'بالزر'}${x.code ? ' · كود ' + esc(x.code) : ''}</small></div><div class="adm-a"><button type="button" data-lf="off" data-uid="${x.id}">إلغاء التفعيل</button></div></div>`).join('') || '<p class="sub">مفيش حسابات مفعّلة لسه.</p>'}</section>
+  <section><p class="eyebrow">المفعّلين (${shown.length})</p>${shown.map((a) => `<div class="adm-u"><div><b dir="ltr">${esc(admName(a))}</b>${a.name && a.email ? ' · ' + esc(a.name) : ''}<small>اتفعّل ${dfmt(a.at)} · ${a.lt > 0 ? 'الحقل lt' : a.by === 'code' ? 'بالكود' : a.by === 'admin' ? 'تفعيل يدوي من الأدمن' : 'بالزر'}${a.code ? ' · كود ' + esc(a.code) : ''}</small><small>آخر نشاط ${dfmt(a.act)}${a.entries ? ' · ' + a.entries + ' حركة' : ''}</small></div><div class="adm-a">${a.life ? `<button type="button" data-lf="off" data-uid="${a.id}">إلغاء التفعيل</button>` : ''}</div></div>`).join('') || '<p class="sub">مفيش حسابات مفعّلة لسه.</p>'}</section>
   <section><p class="eyebrow">تفعيل يدوي</p><label for="lmn">إيميل الحساب</label><input id="lmn" type="text" dir="ltr" placeholder="name@example.com"><div class="srow2" style="margin-top:8px"><button class="btn" id="lmg" type="button">فعّله مدى الحياة</button></div></section>
+</section>`;
+}
+
+export function usersSecHtml() {
+  if (S.admSec !== 'users') return '';
+  const uDocs = S.admX.users || [];
+  const all = admAccounts().sort((a, b) => b.act - a.act);
+  const entries = uDocs.reduce((t, u) => t + (Array.isArray(u.e) ? u.e.length : 0), 0);
+  const migrated = uDocs.filter((u) => u.emig === 1).length;
+  const lifeN = all.filter((a) => a.lt > 0 || a.life).length;
+  const online = (S.admX.pres || []).filter((p) => { const m = msOf(p.last); return m && Date.now() - m < 660000; }).length;
+  const q = S.admUQ.trim().toLowerCase();
+  const shown = (q ? all.filter((a) => (a.email + ' ' + a.name + ' ' + a.id).toLowerCase().includes(q)) : all).slice(0, 300);
+  return `<section><p class="eyebrow">الإدارة</p><h2>الحسابات</h2>
+  <div class="adm-st"><div><b>${all.length}</b><small>حساب</small></div><div><b>${entries.toLocaleString('en-US')}</b><small>حركة (مجموع e)</small></div><div><b>${lifeN}</b><small>مفعّل مدى الحياة</small></div><div><b>${online}</b><small>متصل دلوقتي</small></div></div>
+  ${!uDocs.length ? '<p class="sub bad" style="font-size:13px">قراءة مستندات المستخدمين مرفوضة من القواعد، فالأرقام والقايمة ناقصة.</p>' : ''}
+  ${migrated ? `<p class="sub" style="font-size:13px">${migrated} حساب مترحّل، حركاته بقت في مجموعة منفصلة فمش داخلة في مجموع e.</p>` : ''}
+  <label for="uq">دور بالإيميل أو الاسم أو رقم الحساب</label><input id="uq" type="text" dir="ltr" placeholder="name@example.com" value="${esc(S.admUQ)}">
+  <section><p class="eyebrow">كل الحسابات (${q ? shown.length + ' من ' + all.length : all.length})</p>${shown.map((a) => `<div class="adm-u"><div><b dir="ltr">${esc(admName(a))}</b>${a.name && a.email ? ' · ' + esc(a.name) : ''}${a.lt > 0 || a.life ? ' <span class="tag ok">مدى الحياة</span>' : ''}<small>${a.entries} حركة · آخر نشاط ${dfmt(a.act)}${a.emig ? ' · مترحّل' : ''}</small></div></div>`).join('') || '<p class="sub">مفيش حسابات لسه.</p>'}</section>
 </section>`;
 }
 
@@ -319,7 +370,7 @@ export function adminView() {
   const errHtml = errRows.length ? `<section><p class="eyebrow">آخر أخطاء التطبيق</p>${errRows.map((x) => { const m = x.msg.match(/^([a-z-]+):\s*(.*)$/i); const op = m ? m[1] : 'general', code = (m ? m[2] : x.msg).slice(0, 80), ex = errX[code] || ''; return `<div class="row"><div><b dir="ltr">${esc(emailOf(x.by) || (x.by || '').slice(0, 8))}</b><small>العملية: <span dir="ltr">${esc(op)}</span> · الكود: <span dir="ltr">${esc(code)}</span></small>${ex ? `<small>${esc(ex)}</small>` : ''}<small>اتكرر ${x.n} ${x.n > 2 ? 'مرات' : 'مرة'} · آخرها ${dfmt(x.at)}</small></div></div>`; }).join('')}</section>` : '';
   const logRows = S.admX.log.slice().sort((a, b) => tms(b.at) - tms(a.at)).slice(0, 30);
   const logHtml = logRows.map((x) => `<div class="row"><div><small>${dfmt(x.at)} — ${esc(x.a || '')}${x.note ? ' · ' + esc(x.note) : ''}</small></div></div>`).join('') || '<p class="sub">لسه مفيش عمليات مسجلة.</p>';
-  shell(`${admMenuHtml()}${lifeSecHtml()}${reqSecHtml()}${S.admSec === '' ? `<section><p class="eyebrow">نظرة سريعة</p><div class="adm-st"><div><b>${cnt.all}</b><small>سجّلوا</small></div><div><b>${cnt.tr}</b><small>في التجربة</small></div><div><b>${online}</b><small>متصل دلوقتي</small></div></div><section><p class="eyebrow">رصد تلقائي</p><h2>تنبيهات</h2>${alertsHtml}${errHtml}</section><section><p class="eyebrow">متابعة</p><h2>قرب يخلصوا</h2>${expHtml}</section><p class="sub" style="text-align:center;font-size:13px">اختار قسم من الأيقونات فوق ☝️</p></section>` : ''}${S.admSec === 'subs' ? `<section><p class="eyebrow">الإدارة</p><h2>الاشتراكات</h2>
+  shell(`${admMenuHtml()}${lifeSecHtml()}${reqSecHtml()}${usersSecHtml()}${S.admSec === '' ? `<section><p class="eyebrow">نظرة سريعة</p><div class="adm-st"><div><b>${cnt.all}</b><small>سجّلوا</small></div><div><b>${cnt.tr}</b><small>في التجربة</small></div><div><b>${online}</b><small>متصل دلوقتي</small></div></div><section><p class="eyebrow">رصد تلقائي</p><h2>تنبيهات</h2>${alertsHtml}${errHtml}</section><section><p class="eyebrow">متابعة</p><h2>قرب يخلصوا</h2>${expHtml}</section><p class="sub" style="text-align:center;font-size:13px">اختار قسم من الأيقونات فوق ☝️</p></section>` : ''}${S.admSec === 'subs' ? `<section><p class="eyebrow">الإدارة</p><h2>الاشتراكات</h2>
   <div class="row"><div><b>وضع الاشتراك: ${c.sub ? 'شغال' : 'مقفول'}</b><small>${c.sub ? 'المستخدمين اللي تجربتهم خلصت مش هيقدروا يسجلوا.' : 'الكل بيستخدم مجاناً. شغّله لما تحب.'}</small></div><button class="btn ${c.sub ? 'ghost' : ''}" id="asw" type="button">${c.sub ? 'اقفله' : 'شغّله'}</button></div>
   <label for="atr">أيام التجربة المجانية</label><input id="atr" type="text" inputmode="numeric" value="${+c.trial || 14}">
   <label for="agr">أيام فترة السماح بعد الانتهاء (استخدام عادي قبل القفل)</label><input id="agr" type="text" inputmode="numeric" value="${+c.grace || 0}">
@@ -419,6 +470,7 @@ export function adminView() {
   $q('#aref').onclick = async () => { try { const sn = await getDocs(collection(S.db, 'subs')); S.allSubs = sn.docs.map((x) => ({ id: x.id, ...x.data() })); } catch (e) {} await admLoad(); render(); };
   document.querySelectorAll('[data-tpl]').forEach((b) => b.onclick = () => { const tp = tpls[+b.dataset.tpl]; $q('#btt').value = tp[1]; $q('#btb').value = tp[2]; });
   $q('#bq').oninput = () => { S.admQ = $q('#bq').value; render(); };
+  $q('#uq').oninput = () => { S.admUQ = $q('#uq').value; render(); };
   $q('#bsend').onclick = () => { const t = $q('#btt').value.trim(), m = $q('#btb').value.trim(), to = $q('#bto').value; if (!t || !m) { S.admMsg = 'اكتب العنوان والرسالة.'; return render(); } let targets = null, label = 'لكل المستخدمين؟'; if (to === 'seg:trial') { targets = rows.filter((x) => stTxt(x)[1] === 'tr').map((x) => x.id); label = 'لللي في التجربة (' + targets.length + ')؟'; } else if (to === 'seg:expired') { targets = rows.filter((x) => stTxt(x)[1] === 'bad').map((x) => x.id); label = 'لللي خلصت تجربتهم (' + targets.length + ')؟'; } else if (to === 'seg:active') { targets = rows.filter((x) => x.plan === 'active').map((x) => x.id); label = 'للمشتركين (' + targets.length + ')؟'; } else if (to !== 'all') { targets = [to]; label = 'للمستخدم ده؟'; } if (targets && !targets.length) { S.admMsg = 'الشريحة دي فاضية، مفيش حد فيها.'; return render(); } if (!confirm('تبعت الإشعار ' + label)) return; admDo(async () => { const list = targets || ['all']; for (const uid of list) { await setDoc(doc(collection(S.db, 'bc')), { t: t.slice(0, 60), b: m.slice(0, 160), to: uid, at: serverTimestamp(), done: 0 }); } admLog('إشعار يدوي', to === 'all' ? 'الكل' : (targets.length + ' مستخدم')); S.fastMsg = false; }, () => S.fastMsg ? '' : 'اتسجل، هيوصل مع أقرب دورة إرسال (لحد ساعتين) ✓'); };
   bindLifeAdmin();
   bindReqAdmin();
