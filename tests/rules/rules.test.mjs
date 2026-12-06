@@ -22,8 +22,9 @@ const daysAgo = (n) => Timestamp.fromMillis(Date.now() - n * 86400000);
 
 // --- /stats: the referral counter exploit
 await t('new account writes stats e=3 (the exploit)', 'deny', () => setDoc(doc(u, 'stats/newbie'), { e: 3, m: 3, d: 3, last: now }));
-await t('new account writes stats e=1', 'allow', () => setDoc(doc(u, 'stats/newbie'), { e: 1, m: 1, d: 1, last: now }));
-await t('same account bumps e 1->2 (+1)', 'allow', () => updateDoc(doc(u, 'stats/newbie'), { e: 2, m: 2 }));
+await t('new account writes stats e=1 (the counter is frozen)', 'deny', () => setDoc(doc(u, 'stats/newbie'), { e: 1, m: 1, d: 1, last: now }));
+await t('new account writes stats e=0', 'allow', () => setDoc(doc(u, 'stats/newbie'), { e: 0, m: 0, d: 0, last: now }));
+await t('same account bumps e 1->2 (+1) is refused now', 'deny', () => updateDoc(doc(u, 'stats/newbie'), { e: 2, m: 2 }));
 await t('same account jumps e 2->5000', 'deny', () => updateDoc(doc(u, 'stats/newbie'), { e: 5000, m: 2 }));
 await t('negative e', 'deny', () => updateDoc(doc(u, 'stats/newbie'), { e: -1 }));
 await t('string e', 'deny', () => updateDoc(doc(u, 'stats/newbie'), { e: '9' }));
@@ -38,7 +39,15 @@ await env.withSecurityRulesDisabled(async (ctx) => {
   await setDoc(doc(a, 'subs/newbie'), { plan: 'trial', start: now, ext: 0, last: now, n: 1, email: 'x@y.z' });
   await setDoc(doc(a, 'stats/newbie'), { e: 3, m: 3, d: 3, last: now });
 });
-await t('free user at the 3-entry cap adds entry #4', 'deny', () => addDoc(collection(u, 'users/newbie/entries'), { a: 50, m: '2026-12', d: 6, c: 'food', k: 'o' }));
+await env.withSecurityRulesDisabled(async (ctx) => { await setDoc(doc(ctx.firestore(), 'config/app'), { sub: true, freeMaxTx: 3, refDays: 7, refMinTx: 3 }); });
+const cap = db('capped');
+await env.withSecurityRulesDisabled(async (ctx) => { await setDoc(doc(ctx.firestore(), 'users/capped'), { e: [1, 2, 3], nx: 4, lt: 0 }); });
+await t('free user at the 3-entry cap adds entry #4', 'deny', () => updateDoc(doc(cap, 'users/capped'), { e: [1, 2, 3, 4] }));
+await t('free user at the cap can still write a non-entry field', 'allow', () => updateDoc(doc(cap, 'users/capped'), { th: 'dark' }));
+await env.withSecurityRulesDisabled(async (ctx) => { await setDoc(doc(ctx.firestore(), 'users/capped2'), { e: [1, 2], nx: 3, lt: 0 }); });
+const cap2 = db('capped2');
+await t('free user below the cap adds an entry', 'allow', () => updateDoc(doc(cap2, 'users/capped2'), { e: [1, 2, 3] }));
+await t('free user one over the cap is refused', 'deny', () => updateDoc(doc(cap2, 'users/capped2'), { e: [1, 2, 3, 4] }));
 await env.withSecurityRulesDisabled(async (ctx) => { await setDoc(doc(ctx.firestore(), 'stats/newbie'), { e: 2, m: 2, d: 2, last: now }); });
 await t('free user below the cap adds an entry', 'allow', () => addDoc(collection(u, 'users/newbie/entries'), { a: 50, m: '2026-12', d: 6, c: 'food', k: 'o' }));
 await env.withSecurityRulesDisabled(async (ctx) => { await setDoc(doc(ctx.firestore(), 'config/app'), { sub: false, refDays: 7, refMinTx: 3 }); });
@@ -58,9 +67,22 @@ await t('claim on someone else\'s doc', 'deny', () => setDoc(doc(db('mallory'), 
 await env.withSecurityRulesDisabled(async (ctx) => { await setDoc(doc(ctx.firestore(), 'stats/claimer'), { e: 1, m: 1, d: 1, last: now }); });
 await t('claim before reaching refMinTx', 'deny', () => setDoc(doc(claimer, 'refclm/claimer'), { by: 'friend', at: serverTimestamp() }));
 await env.withSecurityRulesDisabled(async (ctx) => { await setDoc(doc(ctx.firestore(), 'stats/claimer'), { e: 3, m: 3, d: 3, last: now }); });
+await env.withSecurityRulesDisabled(async (ctx) => { await setDoc(doc(ctx.firestore(), 'users/claimer'), { e: [1, 2, 3], nx: 4, lt: 0 }); });
 await t('legit claim: referrer old enough, enough activity', 'allow', () => setDoc(doc(claimer, 'refclm/claimer'), { by: 'friend', at: serverTimestamp() }));
 await t('claim cannot be updated afterwards', 'deny', () => updateDoc(doc(claimer, 'refclm/claimer'), { by: 'other' }));
 
+
+
+// --- users/{uid}: entitlement fields are not client-writable
+const fresh = db('fresh');
+await t('new account self-creates with lt already set', 'deny', () => setDoc(doc(fresh, 'users/fresh'), { e: [], nx: 1, lt: Date.now() }));
+await t('new account self-creates with adF', 'deny', () => setDoc(doc(fresh, 'users/fresh'), { e: [], nx: 1, adF: { k: 'unlimited', u: Date.now() + 1e9 } }));
+await t('new account self-creates clean', 'allow', () => setDoc(doc(fresh, 'users/fresh'), { e: [], nx: 1, lt: 0 }));
+await t('user sets lt on an existing account', 'deny', () => updateDoc(doc(fresh, 'users/fresh'), { lt: Date.now() }));
+await t('user sets adF on an existing account', 'deny', () => updateDoc(doc(fresh, 'users/fresh'), { adF: { k: 'unlimited', u: Date.now() + 1e9 } }));
+await t('user self-creates lifereq marked approved', 'deny', () => setDoc(doc(fresh, 'lifereq/fresh'), { uid: 'fresh', email: 'x@y.z', at: Date.now(), status: 'approved' }));
+await t('user self-creates lifereq as pending', 'allow', () => setDoc(doc(fresh, 'lifereq/fresh'), { uid: 'fresh', email: 'x@y.z', at: Date.now(), status: 'pending' }));
+await t('user approves their own pending request', 'deny', () => updateDoc(doc(fresh, 'lifereq/fresh'), { status: 'approved' }));
 
 // --- /errlog: diagnostics stay capped but now carry file, line and version
 await t('error log with file, line and version', 'allow', () => addDoc(collection(u, 'errlog'), { by: 'newbie', msg: 'general:unknown @core03.js:42 v2.0.0', ver: '2.0.0', file: 'core03.js', line: 42, at: serverTimestamp() }));
