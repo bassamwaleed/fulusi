@@ -44,13 +44,17 @@ const cap = db('capped');
 await env.withSecurityRulesDisabled(async (ctx) => { await setDoc(doc(ctx.firestore(), 'users/capped'), { e: [1, 2, 3], nx: 4, lt: 0 }); });
 await t('free user at the 3-entry cap adds entry #4', 'deny', () => updateDoc(doc(cap, 'users/capped'), { e: [1, 2, 3, 4] }));
 await t('free user at the cap can still write a non-entry field', 'allow', () => updateDoc(doc(cap, 'users/capped'), { th: 'dark' }));
+await env.withSecurityRulesDisabled(async (ctx) => { await setDoc(doc(ctx.firestore(), 'config/app'), { sub: true, freeMaxTx: 3, refDays: 7, refMinTx: 3 }); });
 await env.withSecurityRulesDisabled(async (ctx) => { await setDoc(doc(ctx.firestore(), 'users/capped2'), { e: [1, 2], nx: 3, lt: 0 }); });
 const cap2 = db('capped2');
+await t('first stats create for a user who already has entries', 'allow', () => setDoc(doc(cap2, 'stats/capped2'), { e: 0, m: 0, d: 0, last: now }));
 await t('free user below the cap adds an entry', 'allow', () => updateDoc(doc(cap2, 'users/capped2'), { e: [1, 2, 3] }));
 await t('free user one over the cap is refused', 'deny', () => updateDoc(doc(cap2, 'users/capped2'), { e: [1, 2, 3, 4] }));
 await env.withSecurityRulesDisabled(async (ctx) => { await setDoc(doc(ctx.firestore(), 'stats/newbie'), { e: 2, m: 2, d: 2, last: now }); });
+await env.withSecurityRulesDisabled(async (ctx) => { await setDoc(doc(ctx.firestore(), 'users/newbie'), { e: [], nx: 1, lt: 0 }); });
 await t('free user below the cap adds an entry', 'allow', () => addDoc(collection(u, 'users/newbie/entries'), { a: 50, m: '2026-12', d: 6, c: 'food', k: 'o' }));
 await env.withSecurityRulesDisabled(async (ctx) => { await setDoc(doc(ctx.firestore(), 'config/app'), { sub: false, refDays: 7, refMinTx: 3 }); });
+await env.withSecurityRulesDisabled(async (ctx) => { await setDoc(doc(ctx.firestore(), 'users/newbie'), { e: [], nx: 1, lt: 0 }); });
 await t('subscriptions off: entry always allowed', 'allow', () => addDoc(collection(u, 'users/newbie/entries'), { a: 60, m: '2026-12', d: 6, c: 'food', k: 'o' }));
 
 // --- /refclm: referral claim

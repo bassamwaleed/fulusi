@@ -409,7 +409,7 @@ export async function statWrite(u) {
   const ref = doc(S.db, 'stats', u.uid);
   const m = S.store.e.filter((x) => x.m === S.THIS).length;
   const d = new Set(S.store.e.map((x) => x.m + '-' + x.d)).size;
-  if (S.statE === null) { try { await setDoc(ref, { e: 0, m, d, last: serverTimestamp() }, { merge: true }); } catch (e) {} S.statE = 0; return; }
+  if (S.statE === null) { try { await setDoc(ref, { e: 0, m: 0, d: 0, last: serverTimestamp() }, { merge: true }); } catch (e) {} S.statE = 0; return; }
   try { await setDoc(ref, { m, d, last: serverTimestamp() }, { merge: true }); } catch (e) {}
   S.statE = S.store.e.length;
 }

@@ -39,8 +39,8 @@ service cloud.firestore {
     function underTxLimit(uid) {
       return cfgGet('sub', false) != true
         || hasFeat(uid, 'unlimited')
-        || !exists(/databases/$(database)/documents/users/$(uid))
-        || get(/databases/$(database)/documents/users/$(uid)).data.get('e', []).size() < cfgGet('freeMaxTx', 300);
+        || (exists(/databases/$(database)/documents/users/$(uid))
+          && get(/databases/$(database)/documents/users/$(uid)).data.get('e', []).size() < cfgGet('freeMaxTx', 300));
     }
     function notBanned(uid) {
       return !exists(/databases/$(database)/documents/banned/$(uid));
