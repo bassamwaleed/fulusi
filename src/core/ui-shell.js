@@ -154,18 +154,6 @@ export function maybeTour(force) {
 document.body.appendChild(o); draw();
 }
 
-export function guestView() {
-  refreshClock();
-  const es = S.store.e, tot = es.filter((x) => x.m === S.THIS && x.k === 'o').reduce((a, x) => a + x.a, 0), rec = es.slice(-6).reverse();
-  const rows = rec.map((x) => '<div class="gv-r"><span>' + esc(x.n || (x.k === 'i' ? 'دخل' : catLabel(x.c))) + (x.n ? '<small>' + esc(x.k === 'i' ? 'دخل' : catLabel(x.c)) + '</small>' : '') + '</span><b class="' + (x.k === 'i' ? 'gv-i' : '') + '">' + (x.k === 'i' ? '+' : '') + esc(fmt(x.a)) + '</b></div>').join('');
-  app.innerHTML = `<div class="auth auth2"><style>.auth2{padding:26px 18px 40px;text-align:center}.toast{bottom:auto!important;top:calc(14px + env(safe-area-inset-top));transform:translateX(-50%) translateY(-20px)}.toast.show{transform:translateX(-50%) translateY(0)}.gv-h{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:6px}.gv-h h1{margin:0;font-size:24px}.gv-big{font-size:34px;font-weight:700;margin:14px 0 2px}.gv-s{color:var(--ink3);font-size:13px;margin:0 0 14px}.gv-card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:14px;text-align:start;margin-top:14px}.gv-r{display:flex;justify-content:space-between;align-items:center;padding:10px 2px;border-bottom:1px solid var(--line)}.gv-r:last-child{border:0}.gv-r small{display:block;color:var(--ink3);font-size:12px}.gv-i{color:#1f8a5b}.gv-cta{margin-top:16px;background:var(--sand);border-radius:16px;padding:14px;font-size:14px;color:var(--ink2)}.gv-cta .row{display:flex;gap:8px;margin-top:10px}.gv-cta .btn{flex:1;min-height:46px;margin:0;border-radius:12px}</style><div class="gv-h"><img src="icon.png" width="40" height="40" alt="فلوسي" style="border-radius:12px"><h1>فلوسي</h1></div><div class="gv-big">${esc(fmt(tot))}</div><p class="gv-s">${es.length ? 'صرفته الشهر ده' : 'سجّل أول مصروف دلوقتي، من غير حساب'}</p><form class="qline" id="qf" autocomplete="off"><input id="qin" type="text" placeholder="اكتب: صرفت 50 مواصلات" enterkeyhint="send" autofocus>${SR ? `<button type="button" class="mic" id="qmic" aria-label="سجّل بصوتك">${ic('mic')}</button>` : ''}<button type="submit" class="go">سجّل</button></form><p class="qhint" id="qmsg">اكتب أو اتكلم: «50 مواصلات» أو «قبضت 2000 مرتب»</p><div id="qprev"></div>${rows ? '<div class="gv-card">' + rows + '</div>' : ''}${es.length ? '<button class="btn sec" id="shwk" type="button" style="width:100%;margin-top:12px;min-height:46px;border-radius:12px">شارك مصروفي الأسبوع</button>' : ''}<div class="gv-cta"><b>بياناتك محفوظة على جهازك بس.</b><br>اعمل حساب مجاني عشان تتحفظ وتتزامن على كل أجهزتك، وكل اللي سجلته هنا هيتنقل لحسابك.<div class="row"><button class="btn" id="gup" type="button">إنشاء حساب</button><button class="btn sec" id="gin" type="button">عندي حساب</button></div></div></div>`;
-  $('#qf').onsubmit = (ev) => { ev.preventDefault(); quickAdd($('#qin').value); };
-  const qi = $('#qin'); if (qi) qi.oninput = () => { S.qForce = ''; qPrev(); };
-  const mb = $('#qmic'); if (mb) mb.onclick = () => micToggle();
-  { const sw = $('#shwk'); if (sw) sw.onclick = shareWeek; }
-  $('#gup').onclick = () => { S.authMode = 'up'; S.authWanted = true; render(); };
-  $('#gin').onclick = () => { S.authMode = 'in'; S.authWanted = true; render(); };
-}
 
 export async function guestImport() {
   if (S.gImp || !S.user || !S.loaded || S.aw !== 'main') return;
