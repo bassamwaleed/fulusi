@@ -260,3 +260,8 @@ body.gated{padding-bottom:0!important}
 .glogo{display:flex;align-items:center;justify-content:center;gap:10px;margin:6px 0 18px}
 .glogo img{border-radius:18px;display:block;box-shadow:0 6px 18px rgba(42,111,92,.18)}
 .glogo b{font-size:22px}
+
+/* status cards keep a light surface in every theme, so their text must stay dark */
+.card.lcard{color:#2f2612!important}
+.card.lcard b{color:#2b2310!important}
+.card.lcard .sub{color:#5a4a26!important}
