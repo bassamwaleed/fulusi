@@ -254,7 +254,7 @@ export async function writeMain(ref, upd, ts) {
   try {
     const res = await runTransaction(S.db, async (tx) => {
       const sn = await tx.get(ref);
-      const plan = planMerge({ srvData: sn.exists() ? sn.data() : {}, localE, baseE, upd, ts, rootBase: S.rootBase, nxMin });
+      const plan = planMerge({ srvData: sn.exists() ? sn.data() : {}, localE, baseE, upd, ts, rootBase: S.rootBase, nxMin, pending: new Set((S.offAdd || []).map((y) => String(y.i))) });
       // update() writes a dotted key as a nested path; set(..., {merge:true}) writes the
       // literal field name "msum.main" instead (proved on the emulator, see the PR body).
       if (sn.exists()) tx.update(ref, plan.payload); else tx.set(ref, plan.payload);

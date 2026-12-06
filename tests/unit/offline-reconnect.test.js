@@ -50,3 +50,25 @@ describe('an entry saved offline survives the reconnect', () => {
     expect(docData.e.length).toBe(4);
   });
 });
+
+// Round 5: A and B offline, A records 150, B records 250, A back first, then B.
+describe('a device with a stale copy never deletes the other device entry', () => {
+  const spend = [e(1, 100, 'أكل'), e(2, 155, 'فواتير')];
+  it('keeps A entry when B syncs after A', async () => {
+    docData = clean({ ...EMPTY(), e: spend.slice(), nx: 3 });
+    const base = eBaseOf(spend);
+    setOnline(false);
+    S.eBase = new Map(base); S.offPending = false; S.offAdd = [];
+    S.mainStore = clean({ ...docData, e: [...spend, e(3, 150, 'مواصلات')], nx: 4 }); S.store = S.mainStore;
+    expect((await writeMain(ref, {}, 1000)).offline).toBe(true);
+    setOnline(true); loadRoot(docData); await flushOffline();
+    expect(docData.e.reduce((s, x) => s + x.a, 0)).toBe(405);
+    setOnline(false);
+    S.eBase = new Map(base); S.offPending = false; S.offAdd = [];
+    S.mainStore = clean({ ...docData, e: [...spend, e(3, 250, 'أكل')], nx: 4 }); S.store = S.mainStore;
+    expect((await writeMain(ref, {}, 2000)).offline).toBe(true);
+    setOnline(true); loadRoot(docData); await flushOffline();
+    expect(docData.e.map((x) => x.a).sort((a, b) => a - b)).toEqual([100, 150, 155, 250]);
+    expect(docData.e.reduce((s, x) => s + x.a, 0)).toBe(655);
+  });
+});
