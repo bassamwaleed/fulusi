@@ -72,7 +72,11 @@ export const awKey = (uid) => 'fulusi.aw.' + uid;
 
 export const wxMap = () => { const o = {}; S.wl.x.forEach((w) => { o[w.id] = { n: w.n, d: w.d, o: w.o }; }); return o; };
 
-export const rootRaw = () => ({ ...S.mainStore, wn: S.wl.n, wx: wxMap(), ...(S.emig ? { emig: 1 } : {}) });
+export const rootRaw = () => {
+  const o = { ...S.mainStore, wn: S.wl.n, wx: wxMap(), ...(S.emig ? { emig: 1 } : {}) };
+  if (o.adF == null) delete o.adF;
+  return o;
+};
 
 export const splitTest = /[?&]split=1/.test(location.search);
 

@@ -49,7 +49,9 @@ service cloud.firestore {
       allow read: if request.auth != null && request.auth.uid == uid && notBanned(uid);
       allow create: if request.auth != null && request.auth.uid == uid && notBanned(uid)
         // a brand-new account cannot be born with an entitlement or with more entries than the cap
-        && !request.resource.data.keys().hasAny(['adF'])
+        // the client's default state ships `adF: null`, so an empty adF is allowed on create;
+        // any real value is still refused (no account is born with an entitlement)
+        && (!request.resource.data.keys().hasAny(['adF']) || request.resource.data.adF == null)
         && request.resource.data.get('lt', 0) == 0
         && (cfgGet('sub', false) != true
           || request.resource.data.get('e', []).size() <= cfgGet('freeMaxTx', 300));

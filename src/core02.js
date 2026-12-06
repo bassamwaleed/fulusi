@@ -223,7 +223,7 @@ export async function save(next) {
 export function buildUpd(kinds) {
   const u = {};
   for (const k of kinds) {
-    if (k === 'main') { Object.assign(u, S.mainStore); if (S.emig) { delete u.e; u['msum.main'] = msumOf(S.mainStore.e); } }
+    if (k === 'main') { Object.assign(u, S.mainStore); if (u.adF == null) delete u.adF; if (S.emig) { delete u.e; u['msum.main'] = msumOf(S.mainStore.e); } }
     else if (k === 'meta') u.wn = S.wl.n;
     else if (k.startsWith('w:')) { const w = S.wl.x.find((y) => y.id === k.slice(2)); if (w) u['wx.' + w.id] = { n: w.n, d: w.d, o: w.o }; }
     else if (k.startsWith('x:')) u['wx.' + k.slice(2)] = deleteField();
