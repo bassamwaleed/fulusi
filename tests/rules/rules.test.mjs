@@ -28,7 +28,9 @@ await t('same account bumps e 1->2 (+1) is refused now', 'deny', () => updateDoc
 await t('same account jumps e 2->5000', 'deny', () => updateDoc(doc(u, 'stats/newbie'), { e: 5000, m: 2 }));
 await t('negative e', 'deny', () => updateDoc(doc(u, 'stats/newbie'), { e: -1 }));
 await t('string e', 'deny', () => updateDoc(doc(u, 'stats/newbie'), { e: '9' }));
-await t('m larger than e', 'deny', () => updateDoc(doc(u, 'stats/newbie'), { e: 2, m: 9 }));
+await t('m larger than e is fine now (display only)', 'allow', () => updateDoc(doc(u, 'stats/newbie'), { m: 9 }));
+await t('absurd m', 'deny', () => updateDoc(doc(u, 'stats/newbie'), { m: 1000000 }));
+await t('negative m', 'deny', () => updateDoc(doc(u, 'stats/newbie'), { m: -1 }));
 await t('extra field sneaked in', 'deny', () => updateDoc(doc(u, 'stats/newbie'), { e: 2, extra: 1 }));
 await t('other user writes my stats', 'deny', () => setDoc(doc(db('mallory'), 'stats/newbie'), { e: 1, m: 1, d: 1, last: now }));
 

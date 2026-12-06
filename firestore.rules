@@ -194,19 +194,15 @@ service cloud.firestore {
       allow create: if request.auth != null && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['e', 'm', 'd', 'last'])
         && request.resource.data.e is int && request.resource.data.e == 0
-        && request.resource.data.m is int && request.resource.data.m >= 0
-        && request.resource.data.m <= request.resource.data.e
-        && request.resource.data.d is int && request.resource.data.d >= 0
-        && request.resource.data.d <= request.resource.data.e;
+        && request.resource.data.m is int && request.resource.data.m >= 0 && request.resource.data.m <= 100000
+        && request.resource.data.d is int && request.resource.data.d >= 0 && request.resource.data.d <= 100000;
       allow update: if request.auth != null && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['e', 'm', 'd', 'last'])
         && request.resource.data.e is int
         // e is a display counter: the client can never raise it
         && request.resource.data.e == resource.data.e
-        && request.resource.data.m is int && request.resource.data.m >= 0
-        && request.resource.data.m <= request.resource.data.e
-        && request.resource.data.d is int && request.resource.data.d >= 0
-        && request.resource.data.d <= request.resource.data.e;
+        && request.resource.data.m is int && request.resource.data.m >= 0 && request.resource.data.m <= 100000
+        && request.resource.data.d is int && request.resource.data.d >= 0 && request.resource.data.d <= 100000;
       allow delete: if isAdmin() || (request.auth != null && request.auth.uid == uid);
     }
     match /presence/{uid} {
