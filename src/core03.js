@@ -4,7 +4,7 @@ import { $, fb, subList, refreshClock, app, auth, catLabel, cleanE, lifeOn, curN
 import { closeSheet, drawSheet, save, smsHtml, mdHtml, incHtml, srcPick, defSrc, srcWarn, dOff, dfld, smsWire, keepSheet, qsCreate, addIncSrc, addCustomCat, nid, toast, dpld, ic, budgetNote, subBudgetNote, applyDigits, micToggle, checkAdmin, stats, applyRecurring, openSheet, subById, micSay } from './core02.js';
 import { XCSS, XH, render, ntAlerts, installedMode } from './core07.js';
 import { esc, num, fmt, mname, digits } from './lib/format.js';
-import { dparse, SR, ymd, addEntry } from './core04.js';
+import { dparse, SR, ymd, addEntry, MAXAMT, MAXNOTE } from './core04.js';
 import { signInWithPopup, GoogleAuthProvider, sendPasswordResetEmail, createUserWithEmailAndPassword, sendEmailVerification, signInWithEmailAndPassword, waitForPendingWrites, signOut, getDocs, collection, setDoc, doc, serverTimestamp } from './firebase.js';
 import { wlAvail, switchW } from './core05.js';
 export function drawSheet0() {
@@ -28,7 +28,7 @@ export function drawSheet0() {
   ${S.sh.kind === 'o' ? mdHtml() : incHtml()}
   ${goalChips}
   <div class="subhead"><b>${S.sh.kind === 'i' ? 'دخل على أنهي مصدر؟' : 'دفعت منين؟'}</b><small>اختياري</small></div>${srcPick(S.sh.fa === undefined ? defSrc() : S.sh.fa, 'data-fsrc', 'sheet')}<div id="swarn">${S.sh.kind === 'o' ? srcWarn(S.sh.fa === undefined ? defSrc() : S.sh.fa, num(S.sh.amt)) : ''}</div>
-  <input id="snote" type="text" maxlength="30" autocomplete="off" placeholder="${S.sh.kind === 'o' ? 'اسم المصروف (مثلا: غاز) والتصنيف يتحدد لوحده' : 'ملاحظة (اختياري)'}" value="${esc(S.sh.note)}">
+  <input id="snote" type="text" maxlength="${MAXNOTE}" autocomplete="off" placeholder="${S.sh.kind === 'o' ? 'اسم المصروف (مثلا: غاز) والتصنيف يتحدد لوحده' : 'ملاحظة (اختياري)'}" value="${esc(S.sh.note)}">
   ${S.sh.kind === 'o' && S.sh.cat !== 'save' ? `<p class="sub" style="font-size:13px;margin:4px 0">${S.sh.auto ? 'التصنيف بيتحدد لوحده من الاسم. تقدر تغيّره لو عايز.' : 'التصنيف اللي اخترته.'}</p>` : ''}
   <div class="chips" style="margin-top:10px"><button type="button" class="chip ${S.sh.date === dOff(0) ? 'on' : ''}" data-sd="0">النهارده</button><button type="button" class="chip ${S.sh.date === dOff(1) ? 'on' : ''}" data-sd="1">امبارح</button></div><label for="sdate" class="sub" style="font-size:13px">تاريخ الحركة (يوم/شهر/سنة)</label><input id="sdate" type="text" inputmode="numeric" autocomplete="off" dir="ltr" maxlength="10" placeholder="يوم/شهر/سنة" value="${esc(dfld(S.sh.date))}">
   <div class="sheetfoot"><button class="btn big2" id="ssave" type="button">سجّل ${S.sh.kind === 'i' ? 'الدخل' : S.sh.cat === 'save' ? 'الادخار' : 'المصروف'}</button>
@@ -64,8 +64,10 @@ export function drawSheet0() {
   $('#ssave').onclick = () => {
     keepSheet(); if (S.sh.kind === 'o' && S.sh.auto && S.sh.cat !== 'save') { const g = guessCat(S.sh.note); if (g) S.sh.cat = g; }
     refreshClock(); const a = num(S.sh.amt); if (!a) { $('#smsg2').textContent = 'اكتب مبلغ أكبر من صفر.'; return; }
+    if (a > MAXAMT) { $('#smsg2').textContent = 'أقصى مبلغ تقدر تسجله ' + fmt(MAXAMT) + ' جنيه.'; return; }
+    if (S.sh.dateBad) { $('#smsg2').textContent = 'التاريخ مش صحيح — اكتبه يوم/شهر/سنة.'; return; }
     if (!dparse(S.sh.date)) { $('#smsg2').textContent = 'اكتب تاريخ صحيح.'; return; } const m = S.sh.date.slice(0, 7), d = +S.sh.date.slice(8, 10);
-    const e = { i: S.store.nx, m, d, k: S.sh.kind, c: S.sh.kind === 'i' ? ((S.store.ic || []).some((i) => i.v === S.sh.isrc) ? S.sh.isrc : 'in') : S.sh.cat, a, n: S.sh.note.trim().slice(0, 30) };
+    const e = { i: S.store.nx, m, d, k: S.sh.kind, c: S.sh.kind === 'i' ? ((S.store.ic || []).some((i) => i.v === S.sh.isrc) ? S.sh.isrc : 'in') : S.sh.cat, a, n: S.sh.note.trim().slice(0, MAXNOTE) };
     if (S.sh.kind === 'o' && S.sh.cat !== 'save' && S.sh.sub && subList(S.sh.cat).some((b) => b.i === S.sh.sub)) e.s = S.sh.sub;
     if (S.sh.kind === 'o' && S.sh.cat === 'save' && S.store.gl.length) e.g = S.store.gl.some((g) => g.i === S.sh.goal) ? S.sh.goal : S.store.gl[0].i;
     try { if (e.k === 'o') localStorage.setItem('fulusi.lc', e.c); } catch (er) {}
@@ -340,7 +342,7 @@ export function vrMatch(raw) {
 export const NWU = {
   واحد: 1, واحده: 1, اتنين: 2, اثنين: 2, تلاته: 3, تلات: 3, ثلاثه: 3, اربعه: 4, اربع: 4, خمسه: 5, خمس: 5, سته: 6, سبعه: 7, سبع: 7, تمانيه: 8, ثمانيه: 8, تمن: 8, تسعه: 9, تسع: 9,
   حداشر: 11, احداشر: 11, اتناشر: 12, اثناشر: 12, تلتاشر: 13, ثلاثتاشر: 13, اربعتاشر: 14, خمستاشر: 15, ستاشر: 16, سبعتاشر: 17, تمنتاشر: 18, تسعتاشر: 19,
-  ميه: 100, ميت: 100, مايه: 100, مئه: 100, ميتين: 200, ميتان: 200, تلتميه: 300, تلاتميه: 300, ثلاثميه: 300, ربعميه: 400, اربعميه: 400, خمسميه: 500, خمسمية: 500, خمسميت: 500, ستميه: 600, سبعميه: 700, تمنميه: 800, تسعميه: 900, تسعمية: 900,
+  ميه: 100, ميت: 100, مايه: 100, مئه: 100, ميتين: 200, ميتان: 200, تلتميه: 300, تلاتميه: 300, ثلاثميه: 300, تلتميت: 300, تلاتميت: 300, تلاتميتين: 300, ربعميه: 400, اربعميه: 400, ربعميت: 400, ربعميتين: 400, خمسميه: 500, خمسمية: 500, خمسميت: 500, خمسميتين: 500, ستميه: 600, ستميت: 600, ستميتين: 600, سبعميه: 700, سبعميت: 700, سبعميتين: 700, تمنميه: 800, تمنميت: 800, تمنميتين: 800, تسعميه: 900, تسعمية: 900, تسعميت: 900, تسعميتين: 900,
   الف: 1000, الفين: 2000, الاف: 1000, تلاف: 1000, مليون: 1e6, مليونين: 2e6, ملايين: 1e6, مليار: 1e9,
   نص: 0.5, ربع: 0.25 };
 
@@ -350,13 +352,23 @@ export const PREF = /^(وب|ول|بال|لل|كال|فال|ال|و|ف|ب|ل)/;
 
 export const nwVal = (w) => { const k = String(w).replace(PREF, ''); return NW[k] || NWU[k] || NW[w] || 0; };
 
+export const FRW = { نص: 0.5, ربع: 0.25, تلت: 1 / 3, ثلث: 1 / 3 };
+
 export const numSpan = (words, i) => {
-  let cur = 0, total = 0, j = i, any = false;
+  let cur = 0, total = 0, j = i, any = false, base = 1;
   while (j < words.length) {
+    const w0 = String(words[j]).replace(PREF, '');
+    const fr0 = FRW[w0];
+    if (fr0 && any) { cur += fr0 * base; j++; continue; }
     const v = nwVal(words[j]);
-    if (!v) break;
-    if (v >= 1000) { total += (cur || 1) * v; cur = 0; } else cur += v;
-    any = true; j++;
+    if (v) {
+      if (v >= 1000) { total += (cur || 1) * v; cur = 0; base = 1000; } else { cur += v; base = v >= 100 ? 100 : v >= 10 ? 10 : 1; }
+      any = true; j++; continue;
+    }
+    // "ميتين ونص" = 250, "الف ونص" = 1500, "خمسين ونص" = 55: the fraction is of the last unit, not of the sum.
+    const fr = FRW[String(words[j]).replace(PREF, '')];
+    if (fr && any) { cur += fr * base; j++; continue; }
+    break;
   }
   if (!any) return null;
   const amt = Math.round((total + cur) * 100) / 100;

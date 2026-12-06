@@ -8,7 +8,11 @@ import { shell, quickAdd, qPrev } from './core03.js';
 import { DCSS } from './lib/sheet-css.js';
 import { wlAlert, shSel } from './core05.js';
 import { setDoc, doc, deleteDoc, onSnapshot, query, collection, where, getDoc, writeBatch, increment } from './firebase.js';
+export const MAXAMT = 99999999.99; // سقف المبلغ المسموح للحركة الواحدة
+export const MAXNOTE = 60;
+
 export function addEntry(p) {
+  if (!(p.amt > 0) || p.amt > MAXAMT) { toast(p.amt > MAXAMT ? 'أقصى مبلغ تقدر تسجله ' + fmt(MAXAMT) + ' جنيه.' : 'اكتب مبلغ أكبر من صفر.'); return; }
   if (!S.loaded) { toast('ثانية واحدة، لسه بنحمّل بياناتك... جرّب تاني.'); return; }
   refreshClock();
   const e = { i: S.store.nx, m: S.THIS, d: S.now.getDate(), k: p.kind, c: p.cat, a: p.amt, n: p.note };
