@@ -41,7 +41,6 @@
 | `src/core/ui-shell.js` | `drawSheet0` | إسناد |
 | `src/core/ui-shell.js` | `authView` | إسناد |
 | `src/core/ui-shell.js` | `draw` | إسناد |
-| `src/core/ui-shell.js` | `guestView` | إسناد |
 | `src/core/ui-shell.js` | `shell` | إسناد |
 | `src/core/ui-shell.js` | `shell` | إسناد |
 | `src/core/ui-shell.js` | `qPrev` | إسناد |
@@ -58,12 +57,12 @@
 | `src/views/lists.js` | `pwarn` | إسناد |
 | `src/views/panels.js` | `settingsView` | إسناد |
 
-الإجمالي: 36 موضع في 8 ملف
+الإجمالي: 35 موضع في 8 ملف
 - `src/core/actions.js`: 2
 - `src/core/config.js`: 4
 - `src/core/entries.js`: 3
 - `src/core/render.js`: 5
-- `src/core/ui-shell.js`: 18
+- `src/core/ui-shell.js`: 17
 - `src/main.js`: 2
 - `src/views/lists.js`: 1
 - `src/views/panels.js`: 1
