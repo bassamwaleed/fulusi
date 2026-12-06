@@ -4,3 +4,4 @@ dist/
 tests/rules/node_modules/
 tests/rules/firestore.rules
 tests/rules/firestore-debug.log
+dist-dbg/
