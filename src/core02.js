@@ -476,7 +476,7 @@ export function smsWire() {
   };
 }
 
-export function keepSheet() { if (!S.sh) return; const a = $('#samt'), n = $('#snote'), dt = $('#sdate'); if (a) S.sh.amt = a.value; if (n) S.sh.note = n.value; if (dt) { const v = dpld(dt.value); if (v) S.sh.date = v; } }
+export function keepSheet() { if (!S.sh) return; const a = $('#samt'), n = $('#snote'), dt = $('#sdate'); if (a) S.sh.amt = a.value; if (n) S.sh.note = n.value; if (dt) { const raw = String(dt.value || '').trim(), v = dpld(raw); if (v) S.sh.date = v; S.sh.dateBad = !!raw && !v; } }
 
 export const dOff = (k) => ymd(new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() - k));
 
