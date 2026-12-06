@@ -285,7 +285,10 @@ export async function commit(kinds) {
   try {
     const ts = Date.now();
     const isMain = (kinds || ['main']).includes('main');
-    if (S.emig && isMain) await writeEntryDiff();
+    if (S.emig && isMain) {
+      const ren = await writeEntryDiff();
+      if (ren && ren.length) renumNote = ren.length;
+    }
     if (!S.emig && isMain && S.user) {
       const res = await writeMain(ref, upd, ts);
       if (res.ok) {
@@ -337,7 +340,12 @@ export async function commit(kinds) {
     if (mergedNote) toast('جهاز تاني سجّل في نفس الوقت — اتحفظت حركتك وحركته ✓');
     if (renumNote) toast(renumNote === 1 ? 'جهازين سجلوا حركة في نفس اللحظة — الحركتين اتحفظوا ✓' : renumNote + ' حركات اتسجلت في نفس اللحظة — كلها اتحفظت ✓');
     if (conflictNote) toast('جهاز تاني مسح حركة كنت بتعدلها — حفظنا تعديلك ✓');
-  } catch (e) { S.syncState = 'مش متزامن لسه (هيتحفظ لما الإنترنت يرجع)'; if (!offNow() && e && e.code !== 'unavailable') logErr('commit', e); }
+  } catch (e) {
+    S.syncState = 'مش متزامن لسه (هيتحفظ لما الإنترنت يرجع)';
+    // keep the flag so flushOffline retries the write once the connection is back
+    if (offNow() || (e && (e.code === 'unavailable' || e.code === 'failed-precondition'))) S.offPending = true;
+    if (!offNow() && e && e.code !== 'unavailable') logErr('commit', e);
+  }
   paintStatus(); syncShares(); return ok;
 }
 
