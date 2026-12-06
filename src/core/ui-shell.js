@@ -261,13 +261,12 @@ export function shell(body) {
 // dropped the user straight onto the subscription screen with no welcome at all.
 export function welcomeView() {
   shell(`<section>
-  <div class="card" style="border-color:#7bbf9a;background:#f2faf5">
+  <div class="card okc">
     <h2 style="margin:0 0 6px">أهلاً بيك في فلوسي</h2>
     <p class="sub" style="font-size:14px;line-height:1.9;margin:0">سجّل أول حركة، وفلوسي يقولك تقدر تصرف كام النهارده، ويحسبلك حدودك الشهرية لوحده.<br>بياناتك على حسابك، وبتتزامن على كل أجهزتك.</p>
   </div>
   <button class="btn big2" id="wstart" type="button">سجّل أول حركة</button>
-  <button class="btn sec" id="wtour" type="button" style="display:block;width:100%">شوف جولة التطبيق (اختياري)</button>
-  <div class="card" style="border-color:#d9b56b;background:#fdf8ec;margin-top:14px">
+  <div class="card offer" style="margin-top:14px">
     <b style="font-size:15px">فعّل اشتراكك مدى الحياة مجانًا</b>
     <p class="sub" style="font-size:13px;margin:6px 0 10px">كل مميزات فلوسي Pro مفتوحة على حسابك — من غير إعلانات ومن غير حدود، وبدون أي دفع.</p>
     <a class="btn" href="#life" style="display:block;text-align:center;text-decoration:none">فعّل مدى الحياة</a>
@@ -275,7 +274,6 @@ export function welcomeView() {
   </div>
   </section>`);
   const b = $('#wstart'); if (b) b.onclick = () => openSheet();
-  const t2 = $('#wtour'); if (t2) t2.onclick = () => maybeTour(true);
 }
 
 export const chipsHtml = (name, opts, val) => `<div class="chips" data-chips="${name}">${opts.map(([v, l]) => `<button type="button" class="chip ${v === val ? 'on' : ''}" data-v="${v}">${l}</button>`).join('')}</div>`;

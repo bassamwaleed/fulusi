@@ -79,9 +79,9 @@ function ntPermCard() {
   try {
     if (!pushOK()) return '<div class="card"><b style="font-size:15px">التنبيهات مش مدعومة على المتصفح ده</b><p class="sub" style="font-size:13px;margin:6px 0 0">على الآيفون: ضيف فلوسي للشاشة الرئيسية الأول، وبعدها فعّل التنبيهات من هنا.</p></div>';
     const perm = typeof Notification !== 'undefined' ? Notification.permission : 'default';
-    if (perm === 'granted') return '<div class="card" style="border-color:#7bbf9a;background:#f2faf5"><b style="font-size:15px">التنبيهات مفعّلة ✓</b><p class="sub" style="font-size:13px;margin:6px 0 0">هنفتكرك بالأقساط، ونقولك لما تقدر تشتري حاجة من قايمتك.</p></div>';
-    if (perm === 'denied') return '<div class="card" style="border-color:#e0a0a0;background:#fdf1f1"><b style="font-size:15px">التنبيهات مقفولة من إعدادات المتصفح</b><p class="sub" style="font-size:13px;margin:6px 0 8px">المتصفح مش هيسألك تاني بعد الرفض، فتغيّرها بإيدك:</p><p class="sub" style="font-size:13px;margin:0 0 6px">أندرويد وكروم: دوس على القفل أو أيقونة الإعدادات جنب عنوان الموقع، اختار الإشعارات، واسمح. بعدها اعمل تحديث للصفحة.</p><p class="sub" style="font-size:13px;margin:0">آيفون: إعدادات الجهاز، الإشعارات، فلوسي (أو Safari)، اسمح.</p></div>';
-    return '<div class="card" style="border-color:#d9b56b;background:#fdf8ec"><b style="font-size:15px">فعّل التنبيهات</b><p class="sub" style="font-size:13px;margin:6px 0 10px">عشان نفتكرك بالأقساط، ونقولك لما تقدر تشتري حاجة من قايمتك.</p><button class="btn" id="ntpush" type="button">فعّل التنبيهات</button></div>';
+    if (perm === 'granted') return '<div class="card okc"><b style="font-size:15px">التنبيهات مفعّلة ✓</b><p class="sub" style="font-size:13px;margin:6px 0 0">هنفتكرك بالأقساط، ونقولك لما تقدر تشتري حاجة من قايمتك.</p></div>';
+    if (perm === 'denied') return '<div class="card badc"><b style="font-size:15px">التنبيهات مقفولة من إعدادات المتصفح</b><p class="sub" style="font-size:13px;margin:6px 0 8px">المتصفح مش هيسألك تاني بعد الرفض، فتغيّرها بإيدك:</p><p class="sub" style="font-size:13px;margin:0 0 6px">أندرويد وكروم: دوس على القفل أو أيقونة الإعدادات جنب عنوان الموقع، اختار الإشعارات، واسمح. بعدها اعمل تحديث للصفحة.</p><p class="sub" style="font-size:13px;margin:0">آيفون: إعدادات الجهاز، الإشعارات، فلوسي (أو Safari)، اسمح.</p></div>';
+    return '<div class="card offer"><b style="font-size:15px">فعّل التنبيهات</b><p class="sub" style="font-size:13px;margin:6px 0 10px">عشان نفتكرك بالأقساط، ونقولك لما تقدر تشتري حاجة من قايمتك.</p><button class="btn" id="ntpush" type="button">فعّل التنبيهات</button></div>';
   } catch (e) { return ''; }
 }
 export function ntView() {
@@ -182,8 +182,8 @@ function renderBase() {
   // Account wall (manager's decision): the app opens on the sign-up screen and there is no
   // guest mode and no "كمّل من غير حساب" escape. Data a guest already has on this device is
   // still carried into the account by guestImport() below, so nobody loses their entries.
-  if (!S.user) { S.sh = null; drawSheet(); authView(); return; }
-  guestImport(); if (!S.user) setTimeout(maybeTour, 0);
+  if (!S.user) { S.sh = null; drawSheet(); authView(); setTimeout(maybeTour, 0); return; }
+  guestImport();
   if (!S.loaded) { if (!$('.boot')) app.innerHTML = LOADER(LOADLINES[Math.floor(Math.random() * LOADLINES.length)]); return; }
   if (S.user && (!S.cfgReady || !S.subReady)) { if (!$('.boot')) app.innerHTML = LOADER(LOADLINES[Math.floor(Math.random() * LOADLINES.length)]); armGatePaint(); return; }
   if (gateT) { clearTimeout(gateT); gateT = 0; }

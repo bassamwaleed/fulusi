@@ -53,17 +53,16 @@
 | `src/core/ui-shell.js` | `qAsk` | إسناد |
 | `src/core/ui-shell.js` | `quickAdd` | إسناد |
 | `src/main.js` | `showRetry` | إسناد |
-| `src/main.js` | `showRetry` | إسناد |
 | `src/views/lists.js` | `pwarn` | إسناد |
 | `src/views/panels.js` | `settingsView` | إسناد |
 
-الإجمالي: 35 موضع في 8 ملف
+الإجمالي: 34 موضع في 8 ملف
 - `src/core/actions.js`: 2
 - `src/core/config.js`: 4
 - `src/core/entries.js`: 3
 - `src/core/render.js`: 5
 - `src/core/ui-shell.js`: 17
-- `src/main.js`: 2
+- `src/main.js`: 1
 - `src/views/lists.js`: 1
 - `src/views/panels.js`: 1
 

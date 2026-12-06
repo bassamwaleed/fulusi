@@ -207,7 +207,7 @@ const ntAsk = () => {
     if (!S.user || !S.store.e.length) return '';
     if (typeof Notification === 'undefined' || !('serviceWorker' in navigator)) return '';
     if (Notification.permission !== 'default') return '';
-    return '<div class="card" style="border-color:#d9b56b;background:#fdf8ec"><b style="font-size:15px">فعّل التنبيهات؟</b><p class="sub" style="font-size:13px;margin:6px 0 10px">هنفتكرك بالأقساط، ونقولك لما تقدر تشتري حاجة من قايمتك.</p><a class="btn" href="#nt" style="display:block;text-align:center;text-decoration:none">فعّل التنبيهات</a></div>';
+    return '<div class="card offer"><b style="font-size:15px">فعّل التنبيهات؟</b><p class="sub" style="font-size:13px;margin:6px 0 10px">هنفتكرك بالأقساط، ونقولك لما تقدر تشتري حاجة من قايمتك.</p><a class="btn" href="#nt" style="display:block;text-align:center;text-decoration:none">فعّل التنبيهات</a></div>';
   } catch (e) { return ''; }
 };
 
