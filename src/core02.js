@@ -245,12 +245,7 @@ export async function commit(kinds) {
         const sn = await getDocFromServer(ref);
         const rev = sn.exists() ? (+sn.data().updatedAt || 0) : 0;
         S.srvAt = Date.now();
-        if (rev > S.srvRev) {
-          S.srvRev = rev; S.srvSeen = true; loadRoot(sn.data()); cacheLocal(); S.loaded = true;
-          S.syncState = 'متزامن ✓'; paintStatus(); render();
-          toast('لقينا بيانات أحدث محفوظة من جهاز تاني — حدثنا الصفحة. راجعها ولو عايز تسجل حاجة اكتبها تاني.');
-          syncShares(); return false;
-        }
+        if (rev > S.srvRev) { S.srvRev = rev; S.srvSeen = true; S.mergedWrite = true; }
       }
     } catch (e) {}
     const ts = Date.now();
@@ -258,10 +253,11 @@ export async function commit(kinds) {
     if (S.emig && isMain) await writeEntryDiff();
     if (!S.emig && isMain && S.user) {
       // Append instead of overwriting: another device may have added entries since we loaded.
+      const localE = (S.mainStore.e || []).slice(), baseE = new Map(S.eBase);
       const res = await runTransaction(S.db, async (tx) => {
         const sn = await tx.get(ref);
         const srv = sn.exists() ? cleanE(sn.data().e || []) : [];
-        const r = mergeEntries(srv, S.mainStore.e, S.eBase);
+        const r = mergeEntries(srv, localE, baseE);
         const nx = r.merged.reduce((m, x) => Math.max(m, +x.i || 0), 0) + 1;
         tx.set(ref, { ...upd, e: r.merged, nx: Math.max(nx, S.mainStore.nx || 1), updatedAt: ts }, { merge: true });
         return r;
@@ -277,6 +273,7 @@ export async function commit(kinds) {
     }
     S.srvRev = ts; S.srvSeen = true; S.srvAt = Date.now();
     S.wlegacy = false; S.syncState = 'تم الحفظ ومتزامن ✓'; ok = true;
+    if (S.mergedWrite) { S.mergedWrite = false; toast('جهاز تاني سجّل في نفس الوقت — اتحفظت حركتك وحركته ✓'); }
   } catch (e) { S.syncState = 'مش متزامن لسه (هيتحفظ لما الإنترنت يرجع)'; if (!offNow() && e && e.code !== 'unavailable') logErr('commit', e); }
   paintStatus(); syncShares(); return ok;
 }
