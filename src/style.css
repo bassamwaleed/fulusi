@@ -104,7 +104,8 @@ section{padding:18px 0 6px}
 .top .status{text-align:end;margin-top:4px}
 section>.btn,.card>.btn{display:block;width:100%}
 .row .btn,.srow2 .btn{margin:0}
-.srow2{gap:10px;margin-top:10px}
+.srow2{gap:10px;margin-top:10px;flex-wrap:wrap}
+.srow2 .btn{flex:1 1 auto;min-width:0;white-space:nowrap}
 .srow2 .btn.sec{flex:1}
 .srow2 .btn.ghost{color:var(--red);border:1px solid var(--bd);min-height:44px;padding:8px 16px}
 .tabbar{padding:4px 2px calc(4px + env(safe-area-inset-bottom));align-items:flex-end}
