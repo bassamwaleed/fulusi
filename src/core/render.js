@@ -72,6 +72,18 @@ export function ntAgo(t) {
   return r + ' · ' + hm;
 }
 
+// The notification ask has three states, and all three need to say something: a browser
+// that refused the permission will never show the prompt again, so hiding the card there
+// leaves the user with no way to know why nothing arrives.
+function ntPermCard() {
+  try {
+    if (!pushOK()) return '<div class="card"><b style="font-size:15px">التنبيهات مش مدعومة على المتصفح ده</b><p class="sub" style="font-size:13px;margin:6px 0 0">على الآيفون: ضيف فلوسي للشاشة الرئيسية الأول، وبعدها فعّل التنبيهات من هنا.</p></div>';
+    const perm = typeof Notification !== 'undefined' ? Notification.permission : 'default';
+    if (perm === 'granted') return '<div class="card" style="border-color:#7bbf9a;background:#f2faf5"><b style="font-size:15px">التنبيهات مفعّلة ✓</b><p class="sub" style="font-size:13px;margin:6px 0 0">هنفتكرك بالأقساط، ونقولك لما تقدر تشتري حاجة من قايمتك.</p></div>';
+    if (perm === 'denied') return '<div class="card" style="border-color:#e0a0a0;background:#fdf1f1"><b style="font-size:15px">التنبيهات مقفولة من إعدادات المتصفح</b><p class="sub" style="font-size:13px;margin:6px 0 8px">المتصفح مش هيسألك تاني بعد الرفض، فتغيّرها بإيدك:</p><p class="sub" style="font-size:13px;margin:0 0 6px">أندرويد وكروم: دوس على القفل أو أيقونة الإعدادات جنب عنوان الموقع، اختار الإشعارات، واسمح. بعدها اعمل تحديث للصفحة.</p><p class="sub" style="font-size:13px;margin:0">آيفون: إعدادات الجهاز، الإشعارات، فلوسي (أو Safari)، اسمح.</p></div>';
+    return '<div class="card" style="border-color:#d9b56b;background:#fdf8ec"><b style="font-size:15px">فعّل التنبيهات</b><p class="sub" style="font-size:13px;margin:6px 0 10px">عشان نفتكرك بالأقساط، ونقولك لما تقدر تشتري حاجة من قايمتك.</p><button class="btn" id="ntpush" type="button">فعّل التنبيهات</button></div>';
+  } catch (e) { return ''; }
+}
 export function ntView() {
   const al = ntAlerts();
   const tsm = ntGet('ts', {}); let tch = false;
@@ -80,7 +92,7 @@ export function ntView() {
   shell(`<section><p class="eyebrow">من بياناتك على الجهاز</p><h2>التنبيهات</h2>
   ${al.length ? al.map((a) => `<div class="card debt"><div class="t2"><b>${esc(a.t)}</b></div><small class="sub">${esc(a.b)}</small><small class="ntt">${ntAgo(tsm[a.id] || Date.now())}</small><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">${a.act === 'pay' ? `<button class="btn sec" data-ntpay="${a.i}" type="button">سجّل دفعة</button>` : ''}${a.act === 'buy' ? `<button class="btn sec" data-ntbuy="${a.i}" type="button">اشتريته</button>` : ''}${a.act === 'mem' ? `<button class="btn sec" data-ntmem="${a.i}" type="button">شوف اللي دخلوا</button>` : ''}<button class="btn ghost" data-ntsn="${a.id}" type="button">أجّله</button></div></div>`).join('')
     : '<div class="warn"><b>مفيش تنبيهات دلوقتي</b><br>هنقولك قبل الأقساط، ولما تقدر تشتري حاجة من قايمتك، ولما حد يدخل على بند متشارك.</div>'}
-  ${(pushOK() && typeof Notification !== 'undefined' && Notification.permission === 'default') ? '<div class="card" style="border-color:#d9b56b;background:#fdf8ec"><b style="font-size:15px">فعّل التنبيهات</b><p class="sub" style="font-size:13px;margin:6px 0 10px">عشان نفتكرك بالأقساط، ونقولك لما تقدر تشتري حاجة من قايمتك.</p><button class="btn" id="ntpush" type="button">فعّل التنبيهات</button></div>' : ''}
+  ${ntPermCard()}
   <p class="sub" style="font-size:13px">بتتحسب من بياناتك، وبتوصلك كإشعار على الموبايل لو الإشعارات مسموحة.</p></section>`);
   document.querySelectorAll('[data-ntpay]').forEach((b) => b.onclick = () => { const id = +b.dataset.ntpay; location.hash = '#debts'; setTimeout(() => { S.dOpenId = id; S.payOpen = id; S.payKeep = null; S.qsAdd = null; render(); }, 80); });
   document.querySelectorAll('[data-ntmem]').forEach((b) => b.onclick = () => { const id = +b.dataset.ntmem; location.hash = '#debts'; setTimeout(() => { S.dOpenId = id; S.shOpen = 'db:' + id; render(); }, 80); });
