@@ -3,13 +3,20 @@
 // The check is comparative: the same builder runs once with a harmless string and
 // once with the payload, and the DOM shape has to be identical. If a value reaches
 // the HTML without esc(), the payload's own tags show up as extra elements.
-import { describe, it, expect, beforeEach } from 'vitest';
-import { S } from '../../src/state.js';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+const { appNode } = vi.hoisted(() => {
+  const appNode = document.createElement('div'); appNode.id = 'app';
+  document.body.appendChild(appNode);
+  return { appNode };
+});
+import { S, EMPTY } from '../../src/state.js';
 import { mdHtml, incHtml, smsHtml, srcPick, srcWarn } from '../../src/core/actions.js';
 import { rowT } from '../../src/core/config.js';
 import { chipsHtml, qChipHtml } from '../../src/core/ui-shell.js';
 import { XH, FXH } from '../../src/core/render.js';
 import { inCard, inSharesHtml, shBox, shItem, gmCards, gmLog, gmFormHtml, gmTurn, histHtml } from '../../src/core/entries.js';
+import { shell } from '../../src/core/ui-shell.js';
+import { logView } from '../../src/core/reports.js';
 
 const PAYLOADS = [
   '<img src=x onerror=alert(1)>',
@@ -170,4 +177,35 @@ describe('the builders that show another user data', () => {
     expect(shItem('gm:1').i).toBe(1);
     expect(shItem('db:99')).toBeUndefined();
   });
+});
+
+describe('the two full-page renderers', () => {
+  function renderPage(value, isLog) {
+    document.body.replaceChildren(appNode);
+    appNode.replaceChildren();
+    S.user = { uid: 'u1', email: value, displayName: 'اسم' };
+    S.tab = isLog ? 'log' : 'home';
+    S.wl = { n: value, x: [] };
+    S.viewMonth = THIS;
+    S.lc = 'all'; S.lq = isLog ? value : '';
+    S.lfOpen = false; S.rowOpen = null; S.delId = null; S.edId = null; S.edErr = '';
+    S.store = { ...EMPTY(), e: isLog ? [{ i: 1, m: THIS, d: 4, k: 'o', c: 'food', a: 50, n: value, nt: value }] : [] };
+    if (isLog) logView(); else shell('<div></div>');
+    return appNode;
+  }
+
+  for (const isLog of [false, true]) {
+    for (const payload of PAYLOADS) {
+      it(`${isLog ? 'logView search and note' : 'shell wallet and email'}: ${payload}`, () => {
+        const normalShape = shape(renderPage(SAFE, isLog));
+        const result = renderPage(payload, isLog);
+        expect(shape(result)).toBe(normalShape);
+        expect(result.textContent).toContain(payload);
+        for (const el of result.querySelectorAll('*')) {
+          for (const a of el.attributes) expect(a.name.startsWith('on')).toBe(false);
+        }
+        if (isLog) expect(result.querySelector('#lq').value).toBe(payload);
+      });
+    }
+  }
 });

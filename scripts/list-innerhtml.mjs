@@ -5,9 +5,10 @@
 // guard test (tests/unit/innerhtml-guard.test.js) compares the two.
 import fs from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { pathToFileURL, fileURLToPath } from 'node:url';
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../src');
+// fileURLToPath, not URL.pathname: the path can hold spaces, Arabic letters or a Windows drive
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src');
 
 // A line that starts a named function: a declaration, or a const/let assigned a
 // function or arrow. Anchored at the line start so `const el = $('#x')` inside a
