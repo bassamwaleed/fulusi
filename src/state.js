@@ -28,7 +28,9 @@ S.loaded = false;
 S.syncState = '';
 S.unsub = null;
 S.flash = '';
-S.authMode = 'in';
+// A visitor with no account lands on the sign-up screen (account wall); returning
+// users still land on sign-in through the SIGNIN_FLAG path.
+S.authMode = 'up';
 S.authErr = '';
 
 S.srvRev = 0;
