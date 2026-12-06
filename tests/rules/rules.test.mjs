@@ -90,6 +90,15 @@ await t('user self-creates lifereq marked approved', 'deny', () => setDoc(doc(fr
 await t('user self-creates lifereq as pending', 'allow', () => setDoc(doc(fresh, 'lifereq/fresh'), { uid: 'fresh', email: 'x@y.z', at: Date.now(), status: 'pending' }));
 await t('user approves their own pending request', 'deny', () => updateDoc(doc(fresh, 'lifereq/fresh'), { status: 'approved' }));
 
+
+// --- happy path: pending request -> admin approves -> the client may set lt
+const hp = db('happy');
+await env.withSecurityRulesDisabled(async (ctx) => { await setDoc(doc(ctx.firestore(), 'users/happy'), { e: [], nx: 1, lt: 0 }); });
+await t('user files a pending request', 'allow', () => setDoc(doc(hp, 'lifereq/happy'), { uid: 'happy', email: 'h@x.y', at: Date.now(), status: 'pending' }));
+await t('user cannot grant lt while the request is pending', 'deny', () => updateDoc(doc(hp, 'users/happy'), { lt: Date.now() }));
+await env.withSecurityRulesDisabled(async (ctx) => { await setDoc(doc(ctx.firestore(), 'lifereq/happy'), { uid: 'happy', email: 'h@x.y', at: Date.now(), status: 'approved' }, { merge: true }); });
+await t('after admin approval the client may set lt', 'allow', () => updateDoc(doc(hp, 'users/happy'), { lt: Date.now() }));
+
 // --- /errlog: diagnostics stay capped but now carry file, line and version
 await t('error log with file, line and version', 'allow', () => addDoc(collection(u, 'errlog'), { by: 'newbie', msg: 'general:unknown @core03.js:42 v2.0.0', ver: '2.0.0', file: 'core03.js', line: 42, at: serverTimestamp() }));
 await t('error log with a 300-char message', 'deny', () => addDoc(collection(u, 'errlog'), { by: 'newbie', msg: 'x'.repeat(300), at: serverTimestamp() }));
