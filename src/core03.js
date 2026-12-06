@@ -135,7 +135,7 @@ export const TOUR = [
 
 export function maybeTour(force) {
   if (document.getElementById('tour')) return;
-  if (!force) { try { if (localStorage.getItem('fls.tour')) return; } catch (e) { return; } }
+  if (!force) { if (S.user) return; try { if (localStorage.getItem('fls.tour')) return; } catch (e) { return; } }
   let n = 0; const o = document.createElement('div'); o.id = 'tour';
   const done = () => { try { localStorage.setItem('fls.tour', '1'); } catch (e) {} o.remove(); };
   const draw = () => {

@@ -148,12 +148,11 @@ function renderBase() {
   syncCats(); refreshClock();
   applyTheme();
   if (!S.user) { S.sh = null; drawSheet(); authView(); return; }
-  guestImport();
+  guestImport(); if (!S.user) setTimeout(maybeTour, 0);
   if (!S.loaded) { if (!$('.boot')) app.innerHTML = LOADER(LOADLINES[Math.floor(Math.random() * LOADLINES.length)]); return; }
   const gated = !!S.user && ((!lifeOn() && !S.mainStore.ltReq) || S.lifeProc);
   if (gated !== S.gated) { S.gated = gated; try { document.body.classList.toggle('gated', gated); } catch (e) {} }
   if (gated) { S.sh = null; drawSheet(); lifeView(); return; }
-  if (S.user) setTimeout(maybeTour, 0);
   if (S.tab === 'shared') { location.hash = '#debts'; return; }
   if (S.tab === 'setup:gm') { S.dform.w = 'gm'; location.hash = '#debts'; return; }
   if (S.tab === 'log') { S.rtab = 'moves'; location.hash = '#reports'; return; }
