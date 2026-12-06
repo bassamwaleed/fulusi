@@ -92,6 +92,9 @@ const fresh = db('fresh');
 await t('new account self-creates with lt already set', 'deny', () => setDoc(doc(fresh, 'users/fresh'), { e: [], nx: 1, lt: Date.now() }));
 await t('new account self-creates with adF', 'deny', () => setDoc(doc(fresh, 'users/fresh'), { e: [], nx: 1, adF: { k: 'unlimited', u: Date.now() + 1e9 } }));
 await t('new account self-creates clean', 'allow', () => setDoc(doc(fresh, 'users/fresh'), { e: [], nx: 1, lt: 0 }));
+// the real client payload: EMPTY() in src/state.js carries `adF: null` on every first save
+await t('new account self-creates with adF: null (the client payload)', 'allow', () => setDoc(doc(db('freshnull'), 'users/freshnull'), { e: [], nx: 1, lt: 0, adF: null }));
+await t('new account self-creates with adF: true', 'deny', () => setDoc(doc(db('freshbool'), 'users/freshbool'), { e: [], nx: 1, lt: 0, adF: true }));
 await t('user sets lt on an existing account', 'deny', () => updateDoc(doc(fresh, 'users/fresh'), { lt: Date.now() }));
 await t('user sets adF on an existing account', 'deny', () => updateDoc(doc(fresh, 'users/fresh'), { adF: { k: 'unlimited', u: Date.now() + 1e9 } }));
 await t('user self-creates lifereq marked approved', 'deny', () => setDoc(doc(fresh, 'lifereq/fresh'), { uid: 'fresh', email: 'x@y.z', at: Date.now(), status: 'approved' }));
