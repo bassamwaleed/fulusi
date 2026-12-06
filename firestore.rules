@@ -39,17 +39,37 @@ service cloud.firestore {
     function underTxLimit(uid) {
       return cfgGet('sub', false) != true
         || hasFeat(uid, 'unlimited')
-        || !exists(/databases/$(database)/documents/stats/$(uid))
-        || get(/databases/$(database)/documents/stats/$(uid)).data.get('e', 0) < cfgGet('freeMaxTx', 300);
+        || (exists(/databases/$(database)/documents/users/$(uid))
+          && get(/databases/$(database)/documents/users/$(uid)).data.get('e', []).size() < cfgGet('freeMaxTx', 300));
     }
     function notBanned(uid) {
       return !exists(/databases/$(database)/documents/banned/$(uid));
     }
     match /users/{uid} {
       allow read: if request.auth != null && request.auth.uid == uid && notBanned(uid);
-      allow create: if request.auth != null && request.auth.uid == uid && notBanned(uid);
+      allow create: if request.auth != null && request.auth.uid == uid && notBanned(uid)
+        // a brand-new account cannot be born with an entitlement or with more entries than the cap
+        && !request.resource.data.keys().hasAny(['adF'])
+        && request.resource.data.get('lt', 0) == 0
+        && (cfgGet('sub', false) != true
+          || request.resource.data.get('e', []).size() <= cfgGet('freeMaxTx', 300));
       allow update: if request.auth != null && request.auth.uid == uid && notBanned(uid)
-        && request.resource.data.get('emig', 0) >= resource.data.get('emig', 0);
+        && request.resource.data.get('emig', 0) >= resource.data.get('emig', 0)
+        // entitlement fields are never client-writable; lt only via an approved request or a redeemed code
+        && (!request.resource.data.keys().hasAny(['adF']) || request.resource.data.adF == resource.data.get('adF', {'k': '', 'u': 0}) || isAdmin())
+        && (!request.resource.data.keys().hasAny(['lt']) || request.resource.data.lt == resource.data.get('lt', 0)
+          || (exists(/databases/$(database)/documents/lifereq/$(uid))
+            && get(/databases/$(database)/documents/lifereq/$(uid)).data.status == 'approved')
+          || (request.resource.data.get('ltc', '') is string
+            && request.resource.data.get('ltc', '') != ''
+            && exists(/databases/$(database)/documents/lifecodes/$(request.resource.data.ltc))
+            && get(/databases/$(database)/documents/lifecodes/$(request.resource.data.ltc)).data.get('usedUid', '') == uid)
+          || isAdmin())
+        // the free plan is capped only when the entries array actually changes
+        && (cfgGet('sub', false) != true
+          || hasFeat(uid, 'unlimited')
+          || request.resource.data.get('e', []) == resource.data.get('e', [])
+          || request.resource.data.get('e', []).size() <= cfgGet('freeMaxTx', 300));
       allow delete: if request.auth != null && (request.auth.uid == uid || isAdmin());
       match /entries/{eid} {
         allow read, delete: if request.auth != null && request.auth.uid == uid && notBanned(uid);
@@ -173,20 +193,16 @@ service cloud.firestore {
       // entry, and every later write may only grow e by cfg statStep (default 100).
       allow create: if request.auth != null && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['e', 'm', 'd', 'last'])
-        && request.resource.data.e is int && request.resource.data.e >= 0
-        && request.resource.data.e <= cfgGet('statCreateMax', 1)
-        && request.resource.data.m is int && request.resource.data.m >= 0
-        && request.resource.data.m <= request.resource.data.e
-        && request.resource.data.d is int && request.resource.data.d >= 0
-        && request.resource.data.d <= request.resource.data.e;
+        && request.resource.data.e is int && request.resource.data.e == 0
+        && request.resource.data.m is int && request.resource.data.m >= 0 && request.resource.data.m <= 100000
+        && request.resource.data.d is int && request.resource.data.d >= 0 && request.resource.data.d <= 100000;
       allow update: if request.auth != null && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['e', 'm', 'd', 'last'])
-        && request.resource.data.e is int && request.resource.data.e >= resource.data.e
-        && request.resource.data.e - resource.data.e <= cfgGet('statStep', 100)
-        && request.resource.data.m is int && request.resource.data.m >= 0
-        && request.resource.data.m <= request.resource.data.e
-        && request.resource.data.d is int && request.resource.data.d >= 0
-        && request.resource.data.d <= request.resource.data.e;
+        && request.resource.data.e is int
+        // e is a display counter: the client can never raise it
+        && request.resource.data.e == resource.data.e
+        && request.resource.data.m is int && request.resource.data.m >= 0 && request.resource.data.m <= 100000
+        && request.resource.data.d is int && request.resource.data.d >= 0 && request.resource.data.d <= 100000;
       allow delete: if isAdmin() || (request.auth != null && request.auth.uid == uid);
     }
     match /presence/{uid} {
@@ -263,8 +279,8 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/refby/$(uid))
         && get(/databases/$(database)/documents/refby/$(uid)).data.by == request.resource.data.by
         && get(/databases/$(database)/documents/refby/$(uid)).data.at.toMillis() + (get(/databases/$(database)/documents/config/app).data.get('refDays', 7) * 86400000) <= request.time.toMillis()
-        && exists(/databases/$(database)/documents/stats/$(uid))
-        && get(/databases/$(database)/documents/stats/$(uid)).data.e >= get(/databases/$(database)/documents/config/app).data.get('refMinTx', 3)
+        && exists(/databases/$(database)/documents/users/$(uid))
+        && get(/databases/$(database)/documents/users/$(uid)).data.get('e', []).size() >= get(/databases/$(database)/documents/config/app).data.get('refMinTx', 3)
         && (!request.resource.data.keys().hasAny(['dh']) || (
           request.resource.data.dh is string
           && request.resource.data.dh.matches('^[a-f0-9]{64}$')
