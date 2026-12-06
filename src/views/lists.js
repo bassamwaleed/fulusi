@@ -1,14 +1,14 @@
 // List screens (debts, wish, sources, wallets, reports), loaded on demand.
 import { S, EMPTY } from '../state.js';
-import { isShV, debtRem, dcatL, debtPaid, nextLine, histHtml, dcPick, DTYPES, shBox, TODAY, catOk, dcats, DLEG, gmAddForm, dformFields, gmCards, inSharesHtml, bindGm, bindShare, loadInShares, loadOwnShareData, shItem, shMakeCode, payLink, dparse, dFormSnap, dFormRestore, dplan, autoEnd, dlab, ymd, emptyCard, isGmE, roHtml } from '../core04.js';
-import { $, subOn, pfOn, featOk, openPro, clean, curName, awKey, refreshClock, acc, catLabel, CATS, subList, rowIc, hlQ, rowT, subOf, PRESETS, teaserHtml, watchAd, auth, stopSubs, stopEnts } from '../core01.js';
-import { ic, dfld, srcPick, defSrc, save, toast, srcWarn, qsCreate, dpld, nid, stats, reservedNow, drawSheet, ensureSrcInit, srcBal, fmtS, FTYPE, srcTotal, applyRecurring, commit, budgetRows, goalSaved, goalNote } from '../core02.js';
+import { isShV, debtRem, dcatL, debtPaid, nextLine, histHtml, dcPick, DTYPES, shBox, TODAY, catOk, dcats, DLEG, gmAddForm, dformFields, gmCards, inSharesHtml, bindGm, bindShare, loadInShares, loadOwnShareData, shItem, shMakeCode, payLink, dparse, dFormSnap, dFormRestore, dplan, autoEnd, dlab, ymd, emptyCard, isGmE, roHtml } from '../core/entries.js';
+import { $, subOn, pfOn, featOk, openPro, clean, curName, awKey, refreshClock, acc, catLabel, CATS, subList, rowIc, hlQ, rowT, subOf, PRESETS, teaserHtml, watchAd, auth, stopSubs, stopEnts } from '../core/config.js';
+import { ic, dfld, srcPick, defSrc, save, toast, srcWarn, qsCreate, dpld, nid, stats, reservedNow, drawSheet, ensureSrcInit, srcBal, fmtS, FTYPE, srcTotal, applyRecurring, commit, budgetRows, goalSaved, goalNote } from '../core/actions.js';
 import { esc, fmt, num, digits, mkey, mname } from '../lib/format.js';
-import { XH, FXH, render } from '../core07.js';
-import { shell, chipsHtml, guessCat, monthPicker, bindMonth, shareWeek } from '../core03.js';
+import { XH, FXH, render } from '../core/render.js';
+import { shell, chipsHtml, guessCat, monthPicker, bindMonth, shareWeek } from '../core/ui-shell.js';
 import { DCSS } from '../lib/sheet-css.js';
 import { getDocs, query, collection, where, deleteDoc, doc, deleteUser } from '../firebase.js';
-import { shSel, wlMoney, hasData, doRestore, rbKey, switchW, logView, lineSvg, hbars, segHtml, bindSeg, monthReport, exportMonthCsv, exportAllCsv } from '../core05.js';
+import { shSel, wlMoney, hasData, doRestore, rbKey, switchW, logView, lineSvg, hbars, segHtml, bindSeg, monthReport, exportMonthCsv, exportAllCsv } from '../core/reports.js';
 
 export function debtsView() {
   const me = S.store.db.filter((x) => x.w === 'me'), th = S.store.db.filter((x) => x.w === 'them');

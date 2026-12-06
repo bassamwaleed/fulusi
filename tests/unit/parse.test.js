@@ -1,7 +1,7 @@
 // The quick-add / voice parser: the thing that silently turns speech into the
 // wrong amount or category.
 import { describe, it, expect, beforeEach } from 'vitest';
-import { parseQuick, parseAll, guessCat } from '../../src/core03.js';
+import { parseQuick, parseAll, guessCat } from '../../src/core/ui-shell.js';
 
 beforeEach(() => { localStorage.clear(); });
 
