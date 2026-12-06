@@ -147,8 +147,8 @@ function renderBase() {
   if (gateNeeded()) return gateView();
   syncCats(); refreshClock();
   applyTheme();
-  if (!S.user) { S.sh = null; drawSheet(); authView(); return; }
-  guestImport(); if (!S.user) setTimeout(maybeTour, 0);
+  if (!S.user) { S.sh = null; drawSheet(); authView(); setTimeout(maybeTour, 0); return; }
+  guestImport();
   if (!S.loaded) { if (!$('.boot')) app.innerHTML = LOADER(LOADLINES[Math.floor(Math.random() * LOADLINES.length)]); return; }
   const gated = !!S.user && ((!lifeOn() && !S.mainStore.ltReq) || S.lifeProc);
   if (gated !== S.gated) { S.gated = gated; try { document.body.classList.toggle('gated', gated); } catch (e) {} }
