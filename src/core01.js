@@ -307,10 +307,12 @@ export function watchAd(featKey) {
   }, 1000);
 }
 
+// adF is an entitlement field and the rules no longer accept it from the client,
+// so the ad unlock lives for this session only until a server path grants it.
 export function grantAdFeat(k) {
   S.mainStore.adF = { k, u: Date.now() + DAY };
-  toast('اتفتحت «' + (FN[k] || k) + '» لمدة 24 ساعة 🎉');
-  commit(['main']).then(() => render());
+  toast('اتفتحت «' + (FN[k] || k) + '» لحد ما تقفل التطبيق 🎉');
+  render();
 }
 
 export function proView() {
