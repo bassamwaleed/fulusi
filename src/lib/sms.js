@@ -1,5 +1,12 @@
 // Bank SMS parsing: turns a bank message into amount/date/merchant.
 
+// Local helpers. ymd is duplicated from core04 on purpose: this module must not
+// import the core modules (they import it), and the split left these two names
+// undefined here, which broke any bank SMS that carried a date (fixed in task 10).
+const ymd = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+
+export const SMS_MON = { يناير: 1, فبراير: 2, مارس: 3, ابريل: 4, أبريل: 4, إبريل: 4, مايو: 5, يونيو: 6, يوليو: 7, اغسطس: 8, أغسطس: 8, سبتمبر: 9, اكتوبر: 10, أكتوبر: 10, نوفمبر: 11, ديسمبر: 12, jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12 };
+
 export function smsNum(s) {
   s = String(s).trim(); if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) s = s.replace(/,/g, ''); else if (/^\d+,\d{1,2}$/.test(s)) s = s.replace(',', '.'); else s = s.replace(/,/g, '');
   const v = parseFloat(s); return Number.isFinite(v) && v > 0 && v < 1e9 ? Math.round(v * 100) / 100 : 0;

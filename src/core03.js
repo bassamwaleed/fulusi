@@ -413,7 +413,8 @@ export function segParse(seg, amt) {
   const skip = new Set(['صرفت', 'دفعت', 'دفعنا', 'جبت', 'اشتريت', 'حجزت', 'سددت', 'سلفت', 'حولت', 'علي', 'على', 'في', 'ب', 'بـ', 'جنيه', 'ج', 'جنيها', 'لل', 'من', 'ال', 'مصروف', 'مبلغ', 'كمان', 'برضه', 'النهارده', 'النهاردة', 'امبارح', 'اليوم', 'دلوقتي', 'حالا', 'امس', 'بس', 'يعني', 'ومسحت', ...IN_KW, ...IN_KW2, ...INSRC.flatMap(([k]) => k), ...SAVE_KW].map(nrm));
   const src = kind === 'i' ? (INSRC.find(([ks]) => words.some((w) => ks.includes(w))) || [0, ''])[1] : '';
   const catKw = (kind === 'o' && KW[cat]) ? KW[cat].split(' ') : [];
-  let note = words.filter((w) => !skip.has(w) && !/^\d/.test(w) && nwVal(w) === 0 && !catKw.includes(w.replace(PREF, '')) && w !== hit && w.replace(PREF, '') !== hit).join(' ').slice(0, 30);
+  const bare = (w) => { const b = w.replace(PREF, ''); return b.length > 1 && b.startsWith('و') && skip.has(b.slice(1)) ? b.slice(1) : b; };
+  let note = words.filter((w) => { const b = bare(w); return !!b && b !== 'و' && w !== 'و' && !skip.has(b) && !skip.has(w) && !/^\d/.test(b) && nwVal(b) === 0 && !catKw.includes(b) && b !== hit && w !== hit; }).join(' ').slice(0, 30);
   if (src) note = (src + (note && note !== src ? ' ' + note : '')).slice(0, 30);
   if (sub) { const sbx = subById(sub); if (sbx && note === nrm(sbx.l)) note = ''; }
   if (kind === 'o' && note === nrm(catLabel(cat))) note = '';

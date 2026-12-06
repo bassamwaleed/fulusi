@@ -6,6 +6,7 @@ import { gFmt, goldGrams, zakatCalc } from '../lib/gold.js';
 import { $, CATS, bOf, acc, subList, catLabel, goldHtml, lifeOn, curName, loadGold, goldTick, subOn, featOk, pfOn, openPro, clean, DAY, tms, admLog, fb, PRESETS, app } from '../core01.js';
 import { shell, chipsHtml, nrm, loadVRules } from '../core03.js';
 import { accDelHtml, bindAccDel, rbKey } from '../core05.js';
+import { dfmt } from '../core06.js';
 import { VER, LR } from '../core04.js';
 import { effIOS, installedMode, iosTipHidden, GCSS, render } from '../core07.js';
 import { setDoc, doc, collection, serverTimestamp, getDocs, deleteDoc, updateDoc } from '../firebase.js';

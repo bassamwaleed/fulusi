@@ -425,7 +425,7 @@ export function smsGate() { /* Pro hook: return {ok:false, why:'...'} here later
 
 export function smsCount() { try { const m = ymd(new Date()).slice(0, 7); const o = JSON.parse(localStorage.getItem('fulusi.smsn') || '{}'); localStorage.setItem('fulusi.smsn', JSON.stringify({ m, n: (o.m === m ? o.n || 0 : 0) + 1 })); } catch (e) {} }
 
-export const SMS_MON = { يناير: 1, فبراير: 2, مارس: 3, ابريل: 4, أبريل: 4, إبريل: 4, مايو: 5, يونيو: 6, يوليو: 7, اغسطس: 8, أغسطس: 8, سبتمبر: 9, اكتوبر: 10, أكتوبر: 10, نوفمبر: 11, ديسمبر: 12, jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12 };
+export { SMS_MON } from './lib/sms.js';
 
 export const SMS_BR = [['food', 'carrefour|كارفور|spinneys|سبينيس|metro|مترو ماركت|seoudi|سعودي|خير زمان|kheir zaman|hyper|هايبر|talabat|طلبات|breadfast|بريد فاست|mcdonald|ماك|kfc|كنتاكي|elmenus|المنيو|starbucks|ستاربكس|cilantro|سيلانترو|costa|كوستا|dunkin|pizza|بيتزا|restaurant|مطعم|cafe|كافيه|bim|بيم|oscar|اوسكار|gourmet|جورميه'], ['move', 'uber|اوبر|careem|كريم|swvl|سويفل|indrive|inDrive|total|توتال|mobil|موبيل|wataniya|وطنيه|chillout|شيل اوت|cooperation|تعاون|ola|bus|petrol|بنزين|gas station|محطه'], ['bills', 'vodafone|فودافون|orange|اورنج|etisalat|اتصالات|telecom|المصريه للاتصالات|we |electric|كهرباء|gas|غاز|water|مياه|fawry|فوري|internet|انترنت'], ['fun', 'netflix|نتفليكس|shahid|شاهد|spotify|سبوتيفاي|cinema|سينما|vox|فوكس|playstation|steam|anghami|انغامي|youtube'], ['pers', 'pharmacy|صيدليه|seif|سيف|el ezaby|العزبي|ezaby|hospital|مستشفي|clinic|عياده|lab|معمل|zara|زارا|h&m|defacto|ديفاكتو|lc waikiki|nike|adidas|gym|جيم'], ['study', 'course|كورس|udemy|school|مدرسه|university|جامعه|book|كتب']];
 

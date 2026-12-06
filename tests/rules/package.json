@@ -1,0 +1,14 @@
+{
+  "name": "fulusi-rules-tests",
+  "private": true,
+  "type": "module",
+  "description": "Firestore rules tests. Kept out of the root package.json so the Vercel build stays lean.",
+  "scripts": {
+    "test": "firebase emulators:exec --only firestore --project demo-fulusi \"node rules.test.mjs\"",
+    "pretest": "node -e \"require('fs').copyFileSync('../../firestore.rules','firestore.rules')\""
+  },
+  "dependencies": {
+    "@firebase/rules-unit-testing": "^3.0.4",
+    "firebase": "^10.14.1"
+  }
+}
