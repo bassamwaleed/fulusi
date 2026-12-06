@@ -82,6 +82,28 @@ export const entSig = (x) => JSON.stringify(Object.keys(x).sort().map((k) => [k,
 
 export const entCol = () => collection(S.db, 'users', S.user.uid, 'entries');
 
+// Merge the entries we hold locally into the array the server has right now.
+// Appends entries another device added, applies our deletes and edits, and gives
+// a fresh id to any new entry whose id another device already took.
+export function mergeEntries(srv, local, base) {
+  const out = new Map(srv.map((x) => [String(x.i), x]));
+  const remap = new Map();
+  let maxId = Math.max(0, ...srv.map((x) => +x.i || 0), ...local.map((x) => +x.i || 0));
+  const localIds = new Set();
+  for (const x of local) {
+    const id = String(x.i);
+    localIds.add(id);
+    if (!out.has(id)) { out.set(id, x); continue; }
+    const b = base.get(id);
+    if (b === undefined) { const nid2 = ++maxId; out.set(String(nid2), { ...x, i: nid2 }); remap.set(+id, nid2); continue; }
+    if (b !== entSig(x)) out.set(id, x);
+  }
+  for (const id of base.keys()) if (!localIds.has(id)) out.delete(id);
+  return { merged: [...out.values()].sort((a, b) => a.i - b.i), remap };
+}
+
+export const eBaseOf = (arr) => new Map((arr || []).map((x) => [String(x.i), entSig(x)]));
+
 export function msumOf(arr) {
   const o = {};
   for (const x of arr) {
@@ -160,6 +182,7 @@ export async function migrate() {
 export function cacheLocal() { try { if (S.user) localStorage.setItem(lsKey(S.user.uid), JSON.stringify(rootRaw())); else if (S.guest) localStorage.setItem('fulusi.guest', JSON.stringify(S.mainStore)); } catch (e) {} }
 
 export function loadRoot(raw, fromCache) {
+  if (Array.isArray(raw.e)) S.eBase = eBaseOf(cleanE(raw.e));
   S.emig = raw.emig === 1; S.lateRaw = S.emig && !fromCache ? raw : null;
   S.mainStore = clean(S.emig && !fromCache ? { ...raw, e: S.ents || (S.mainStore && S.mainStore.e) || [] } : raw);
   S.wl.n = String(raw.wn || 'محفظتي').slice(0, 20);

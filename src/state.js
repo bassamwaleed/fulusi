@@ -38,6 +38,8 @@ S.srvAt = 0;
 S.wlegacy = false;
 
 S.emig = false;
+
+S.eBase = new Map(); // sig of each entry as last seen on the server, for merge-on-write
 S.ents = null;
 S.entsReady = false;
 S.entSnap = new Map();
