@@ -403,20 +403,15 @@ export function startPresence(u) {
   if (!S.presVis) { S.presVis = true; document.addEventListener('visibilitychange', () => { if (!document.hidden && S.presBeat) S.presBeat(); }); }
 }
 
+// stats/{uid} is display-only now: the free-plan cap is judged by the rules from
+// the entries array in users/{uid}, so the client never writes the counter `e`.
 export async function statWrite(u) {
   const ref = doc(S.db, 'stats', u.uid);
-  const target = S.store.e.length, m = S.store.e.filter((x) => x.m === S.THIS).length;
+  const m = S.store.e.filter((x) => x.m === S.THIS).length;
   const d = new Set(S.store.e.map((x) => x.m + '-' + x.d)).size;
-  if (S.statE === null) { try { await setDoc(ref, { e: 0, m: 0, d: 0, last: serverTimestamp() }, { merge: true }); } catch (e) {} S.statE = 0; }
-  if (target > S.statE) {
-    let cur = S.statE;
-    while (cur < target) { cur = Math.min(target, cur + 100); await setDoc(ref, { e: cur, m: Math.min(m, cur), d: Math.min(d, cur), last: serverTimestamp() }, { merge: true }); }
-  } else if (target < S.statE) {
-    await setDoc(ref, { m, d, last: serverTimestamp() }, { merge: true });
-  } else {
-    await setDoc(ref, { e: target, m, d, last: serverTimestamp() }, { merge: true });
-  }
-  S.statE = target;
+  if (S.statE === null) { try { await setDoc(ref, { e: 0, m, d, last: serverTimestamp() }, { merge: true }); } catch (e) {} S.statE = 0; return; }
+  try { await setDoc(ref, { m, d, last: serverTimestamp() }, { merge: true }); } catch (e) {}
+  S.statE = S.store.e.length;
 }
 
 export function writeStats(u) {
