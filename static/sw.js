@@ -1,4 +1,4 @@
-const C = 'fulusi-v11';
+const C = 'fulusi-v12';
 self.addEventListener('install', (e) => { self.skipWaiting(); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== C && k !== 'fulusi-sim').map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 let SIM = false; caches.has('fulusi-sim').then((v) => { SIM = v; });
