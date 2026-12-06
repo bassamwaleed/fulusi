@@ -34,10 +34,10 @@ export function debtsView() {
     <label for="pa" class="sub" style="margin:0">${x.w === 'me' ? 'المبلغ اللي دفعته' : 'المبلغ اللي استلمته'} (باقي ${fmt(rem)})</label><input id="pa" type="text" inputmode="decimal" value="${S.payKeep && S.payKeep.a !== undefined ? esc(S.payKeep.a) : (mo || (x.ty === 'open' ? '' : rem))}">
     <div class="chips" data-chips="pq">${mo && mo < rem ? `<button type="button" class="chip" data-pq="${mo}">القسط ${fmt(mo)}</button>` : ''}${rem > 1 ? `<button type="button" class="chip" data-pq="${Math.round(rem / 2)}">النص ${fmt(Math.round(rem / 2))}</button>` : ''}<button type="button" class="chip" data-pq="${rem}">الباقي كله ${fmt(rem)}</button></div>
     <div class="chips" data-chips="pdc"><button type="button" class="chip on" data-pdc="${TODAY}">النهارده</button><button type="button" class="chip" data-pdc="${Y}">امبارح</button><button type="button" class="chip" data-pdc="other">تاريخ تاني</button></div>
-    <input id="pdt" type="text" inputmode="numeric" autocomplete="off" dir="ltr" maxlength="10" placeholder="يوم/شهر/سنة" value="${esc(dfld(TODAY))}" hidden style="margin-top:8px">
+    <input id="pdt" type="text" inputmode="numeric" autocomplete="off" dir="ltr" maxlength="10" placeholder="يوم/شهر/سنة" value="${esc(S.payKeep && S.payKeep.dt ? S.payKeep.dt : dfld(TODAY))}" hidden style="margin-top:8px">
     <button type="button" class="dtg ${(S.payKeep && S.payKeep.log !== undefined ? S.payKeep.log : on0) ? 'on' : ''}" id="plog"><span>${x.w === 'me' ? 'سجّلها كمصروف في تصنيف: ' : 'سجّلها كدخل'}${x.w === 'me' ? '<b>' + esc(catn) + '</b>' : ''}</span><span class="dsw"></span></button>
     <div class="subhead"><b>${x.w === 'me' ? 'دفعت منين؟' : 'استلمتها فين؟'}</b><small>لو سجّلتها كحركة</small></div><div data-chips="pfa">${srcPick(S.payKeep && S.payKeep.fa !== undefined ? S.payKeep.fa : defSrc(), 'data-pfa', 'pay')}</div><div id="pwarn"></div>
-    <button class="btn" id="pgo" type="button">تأكيد</button> <button class="btn ghost" id="pno" type="button">إلغاء</button></div>`; };
+    ${S.payErr ? '<div id="perr" style="color:var(--red);font-size:13px;margin:8px 0 0">' + esc(S.payErr) + '</div>' : ''}<button class="btn" id="pgo" type="button"${S.payBusy ? ' disabled' : ''}>${S.payBusy ? 'بنسجل الدفعة...' : 'تأكيد'}</button> <button class="btn ghost" id="pno" type="button">إلغاء</button></div>`; };
   const side = S.dform.w === 'me' ? me : th;
   const cgSum = dcats().concat(DLEG).map((c) => [c[0], c[1], side.filter((x) => x.cg === c[0]).reduce((t, x) => t + debtRem(x), 0), side.filter((x) => x.cg === c[0]).length]).filter((c) => c[3] > 0);
   const nocg = side.filter((x) => !x.cg);
@@ -72,38 +72,43 @@ export function debtsView() {
   document.querySelectorAll('[data-dback]').forEach((b) => b.onclick = () => { S.dOpenId = null; S.payOpen = null; S.histOpen = null; S.delDebt = null; S.hEdit = null; S.hDel = null; render(); window.scrollTo(0, 0); });
   document.querySelectorAll('[data-pq]').forEach((b) => b.onclick = () => { $('#pa').value = b.dataset.pq; document.querySelectorAll('[data-pq]').forEach((x) => x.classList.toggle('on', x === b)); });
   document.querySelectorAll('[data-pdc]').forEach((b) => b.onclick = () => { const v = b.dataset.pdc; document.querySelectorAll('[data-pdc]').forEach((x) => x.classList.toggle('on', x === b)); const di = $('#pdt'); if (v === 'other') { di.hidden = false; try { di.focus(); } catch (e) {} } else { di.hidden = true; di.value = v; } });
-  const psb = $('#psb'); if (psb) psb.onclick = () => { S.payOpen = null; S.payKeep = null; S.qsAdd = null; render(); };
-  document.querySelectorAll('[data-pay]').forEach((b) => b.onclick = () => { S.payOpen = +b.dataset.pay; S.payKeep = null; S.qsAdd = null; render(); });
+  const psb = $('#psb'); if (psb) psb.onclick = () => { S.payOpen = null; S.payKeep = null; S.qsAdd = null; S.payErr = ''; S.payBusy = false; render(); };
+  document.querySelectorAll('[data-pay]').forEach((b) => b.onclick = () => { S.payOpen = +b.dataset.pay; S.payKeep = null; S.qsAdd = null; S.payErr = ''; S.payBusy = false; render(); });
   document.querySelectorAll('[data-ddel]').forEach((b) => b.onclick = () => { const id = +b.dataset.ddel; if (S.delDebt === id) { S.delDebt = null; S.dOpenId = null; save({ ...S.store, db: S.store.db.filter((x) => x.i !== id) }); } else { S.delDebt = id; render(); } });
   document.querySelectorAll('[data-hist]').forEach((b) => b.onclick = () => { const id = +b.dataset.hist; S.histOpen = S.histOpen === id ? null : id; S.hEdit = null; S.hDel = null; render(); });
   document.querySelectorAll('[data-hedit]').forEach((b) => b.onclick = () => { S.hEdit = b.dataset.hedit; S.hDel = null; render(); });
   document.querySelectorAll('[data-hno]').forEach((b) => b.onclick = () => { S.hEdit = null; render(); });
-  document.querySelectorAll('[data-hdel]').forEach((b) => b.onclick = () => {
+  document.querySelectorAll('[data-hdel]').forEach((b) => b.onclick = async () => {
     const [di, k] = b.dataset.hdel.split('_').map(Number), key = b.dataset.hdel;
     if (S.hDel !== key) { S.hDel = key; S.hEdit = null; render(); return; }
     const x = S.store.db.find((y) => y.i === di); if (!x || !x.py[k]) return; const lk = payLink(x, x.py[k]);
     const db = S.store.db.map((y) => y.i === di ? { ...y, py: y.py.filter((_, j) => j !== k) } : y), e = lk ? S.store.e.filter((en) => en.i !== lk.i) : S.store.e;
-    S.hDel = null; toast('اتراجعت الدفعة ✓'); save({ ...S.store, db: S.db, e });
+    S.hDel = null;
+    const ok = await save({ ...S.store, db, e });
+    toast(ok === false ? 'مش قادر أتراجع عن الدفعة دلوقتي — جرّب تاني' : 'اتراجعت الدفعة ✓');
   });
-  document.querySelectorAll('[data-hsave]').forEach((b) => b.onclick = () => {
+  document.querySelectorAll('[data-hsave]').forEach((b) => b.onclick = async () => {
     const [di, k] = b.dataset.hsave.split('_').map(Number), x = S.store.db.find((y) => y.i === di); if (!x || !x.py[k]) return;
     const a = num($('#hea').value); let dt = $('#hed').value; if (!a) { $('#hmsg').textContent = 'اكتب مبلغ صحيح.'; return; } if (!dparse(dt) || dt > TODAY) { $('#hmsg').textContent = 'اختار تاريخ لحد النهارده.'; return; }
     const others = x.py.reduce((t, p, j) => j === k ? t : t + p.a, 0); if (others + a > x.t) { $('#hmsg').textContent = 'المجموع هيعدّي إجمالي الدين (' + fmt(x.t) + '). أقصى مبلغ ' + fmt(x.t - others) + '.'; return; }
     const old = x.py[k], lk = payLink(x, old), np = { ...old, m: dt.slice(0, 7), d: parseInt(dt.slice(8), 10), a }; if (lk) np.e = lk.i;
     const db = S.store.db.map((y) => y.i === di ? { ...y, py: y.py.map((p, j) => j === k ? np : p) } : y), e = lk ? S.store.e.map((en) => en.i === lk.i ? { ...en, a, m: np.m, d: np.d } : en) : S.store.e;
-    S.hEdit = null; toast('اتعدلت الدفعة ✓'); save({ ...S.store, db: S.db, e });
+    S.hEdit = null;
+    const ok = await save({ ...S.store, db, e });
+    toast(ok === false ? 'التعديل ما اتحفظش — جرّب تاني' : 'اتعدلت الدفعة ✓');
   });
   const lg = $('#plog'); if (lg) lg.onclick = () => lg.classList.toggle('on');
   const pcur = () => { const pb = document.querySelector('[data-pfa].on'); return pb ? +pb.dataset.pfa : 0; };
   const pwarn = () => { const w = $('#pwarn'), x = S.store.db.find((y) => y.i === S.payOpen); if (!w || !x) return; const l = $('#plog'); w.innerHTML = x.w === 'me' && l && l.classList.contains('on') ? srcWarn(pcur(), Math.min(num($('#pa').value) || 0, debtRem(x)) || 0) : ''; };
-  const pkeep = () => { S.payKeep = { a: $('#pa').value, log: $('#plog').classList.contains('on'), fa: pcur() }; };
+  const pkeep = () => { S.payKeep = { a: $('#pa').value, log: $('#plog').classList.contains('on'), fa: pcur(), dt: $('#pdt').value }; };
   document.querySelectorAll('[data-pfa]').forEach((b) => b.onclick = () => { const was = b.classList.contains('on'); document.querySelectorAll('[data-pfa]').forEach((o) => o.classList.remove('on')); if (!was) { b.classList.add('on'); const l0 = $('#plog'); if (l0) l0.classList.add('on'); } pwarn(); });
   document.querySelectorAll('[data-qsadd]').forEach((b) => b.onclick = () => { pkeep(); S.qsAdd = 'pay'; render(); setTimeout(() => { const q = $('#qsn'); if (q) q.focus(); }, 50); });
   if ($('#qsno')) $('#qsno').onclick = () => { pkeep(); S.qsAdd = null; render(); };
   if ($('#qsok')) $('#qsok').onclick = () => { pkeep(); const f = qsCreate(); if (!f) return; S.payKeep.fa = f.i; S.qsAdd = null; save({ ...S.store, fa: [...S.store.fa, f] }); };
   if ($('#pa')) $('#pa').addEventListener('input', pwarn); if (lg) lg.addEventListener('click', pwarn); pwarn();
-  const no = $('#pno'); if (no) no.onclick = () => { S.payOpen = null; S.payKeep = null; S.qsAdd = null; render(); };
-  const go = $('#pgo'); if (go) go.onclick = () => {
+  const no = $('#pno'); if (no) no.onclick = () => { S.payOpen = null; S.payKeep = null; S.qsAdd = null; S.payErr = ''; S.payBusy = false; render(); };
+  const go = $('#pgo'); if (go) go.onclick = async () => {
+    if (S.payBusy) return;
     const a = num($('#pa').value); if (!a) return; const x = S.store.db.find((y) => y.i === S.payOpen); if (!x) return;
     const amt = Math.min(a, debtRem(x)) || a, logIt = lg.classList.contains('on');
     let pd = dpld($('#pdt').value) || TODAY; if (pd > TODAY) pd = TODAY;
@@ -113,7 +118,18 @@ export function debtsView() {
     let e = S.store.e, nx = S.store.nx;
     const pfb = document.querySelector('[data-pfa].on'), pfv = pfb ? +pfb.dataset.pfa : 0;
     if (logIt) { const ne = { i: nx, m: pm, d: pdy, k: x.w === 'me' ? 'o' : 'i', c: x.w === 'me' ? (catOk(x.cg) ? x.cg : 'other') : 'in', a: amt, n: ((x.w === 'me' ? 'قسط ' : 'استلام ') + x.p).slice(0, 30) }; if (pfv && S.store.fa.some((f) => f.i === pfv)) ne.fa = pfv; e = [...e, ne]; nx++; }
-    S.payOpen = null; S.payKeep = null; S.qsAdd = null; toast('اتسجلت الدفعة ✓'); save({ ...S.store, db: S.db, e, nx, fl: logIt && pfv ? pfv : S.store.fl });
+    // Nothing is announced and nothing closes before the write is actually accepted.
+    pkeep(); S.payBusy = true; S.payErr = '';
+    go.disabled = true; go.textContent = 'بنسجل الدفعة...';
+    // A write on a bad connection can hang for minutes: say so instead of looking dead.
+    const slowT = setTimeout(() => { S.payErr = 'النت بطيء والدفعة لسه بتتحفظ — استنى شوية.'; render(); }, 12000);
+    const ok = await save({ ...S.store, db, e, nx, fl: logIt && pfv ? pfv : S.store.fl });
+    clearTimeout(slowT);
+    S.payBusy = false;
+    if (ok === false) { S.payErr = 'الدفعة ما اتسجلتش. اتأكد من النت وجرّب تاني.'; render(); return; }
+    const offline = !!S.offPending;
+    S.payOpen = null; S.payKeep = null; S.qsAdd = null; S.payErr = '';
+    toast(offline ? 'الدفعة اتسجلت على جهازك — هتتزامن لما النت يرجع' : 'اتسجلت الدفعة ✓'); render();
   };
   document.querySelectorAll('[data-chips="dty"] [data-v]').forEach((b) => b.onclick = () => { const o = dFormSnap(); Object.keys(o).forEach((k) => { S.dKeep[k] = o[k]; }); S.dty = b.dataset.v; render(); dFormRestore(o); });
   ['dp', 'dt', 'dm', 'dd', 'dsd', 'ded', 'dn', 'dld'].forEach((id) => { const el = $('#' + id); if (el) el.addEventListener('input', () => { S.dKeep[id] = el.value; }); });
