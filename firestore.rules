@@ -53,7 +53,13 @@ service cloud.firestore {
         // entitlement fields are never client-writable; lt may only change once an admin approved the request
         && (request.resource.data.get('adF', {'k': '', 'u': 0}) == resource.data.get('adF', {'k': '', 'u': 0}) || isAdmin())
         && (request.resource.data.get('lt', 0) == resource.data.get('lt', 0)
-          || (getAfter(/databases/$(database)/documents/lifereq/$(uid)).data.status == 'approved')
+          // an admin approved the request, or the client is redeeming a real unused code in the same write
+          || (exists(/databases/$(database)/documents/lifereq/$(uid))
+            && get(/databases/$(database)/documents/lifereq/$(uid)).data.status == 'approved')
+          || (request.resource.data.get('ltc', '') is string
+            && request.resource.data.get('ltc', '') != ''
+            && exists(/databases/$(database)/documents/lifecodes/$(request.resource.data.ltc))
+            && get(/databases/$(database)/documents/lifecodes/$(request.resource.data.ltc)).data.get('usedUid', '') == uid)
           || isAdmin())
         // the free plan is capped on the entries actually stored, not on a counter the client reports
         && (cfgGet('sub', false) != true
