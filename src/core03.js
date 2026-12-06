@@ -23,7 +23,7 @@ export function drawSheet0() {
   el.innerHTML = `<div class="scrim" id="scrim"></div><div class="sheet" role="dialog" aria-label="تسجيل حركة"><div class="grab"></div>${XCSS()}${XH(S.sh.kind === 'i' ? 'تسجيل دخل' : (S.sh.cat === 'save' ? 'تسجيل ادخار' : 'تسجيل مصروف'))}
   ${smsHtml()}
   ${S.sh.wg ? '' : `<div class="chips" style="margin:0 0 6px"><span class="dtag w" style="font-weight:700">${S.sh.kind === 'i' ? 'دخل' : 'مصروف'}</span><button type="button" class="chip" data-sk="${S.sh.kind === 'i' ? 'o' : 'i'}">غيّر لـ ${S.sh.kind === 'i' ? 'مصروف' : 'دخل'}</button></div>`}
-  <div class="amtbox"><input id="samt" class="amt" type="text" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(S.sh.amt)}"><span>جنيه</span></div>
+  <div class="amtbox"><input id="samt" class="amt${String(S.sh.amt || '').length > 9 ? ' xlong' : String(S.sh.amt || '').length > 6 ? ' long' : ''}" type="text" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(S.sh.amt)}"><span>جنيه</span></div>
   <div class="chips qamt">${[10, 20, 50, 100, 200].map((v) => `<button type="button" class="chip ${String(S.sh.amt) === String(v) ? 'on' : ''}" data-qamt="${v}">${v}</button>`).join('')}</div>
   ${S.sh.kind === 'o' ? mdHtml() : incHtml()}
   ${goalChips}
@@ -39,9 +39,11 @@ export function drawSheet0() {
   document.querySelectorAll('[data-qsadd]').forEach((b) => b.onclick = () => { keepSheet(); S.qsAdd = 'sheet'; drawSheet(); setTimeout(() => { const q = $('#qsn'); if (q) q.focus(); }, 50); });
   if ($('#qsno')) $('#qsno').onclick = () => { keepSheet(); S.qsAdd = null; drawSheet(); };
   if ($('#qsok')) $('#qsok').onclick = () => { keepSheet(); const f = qsCreate(); if (!f) return; S.sh.fa = f.i; S.qsAdd = null; save({ ...S.store, fa: [...S.store.fa, f] }); drawSheet(); };
-  if ($('#samt')) $('#samt').addEventListener('input', () => { const w = $('#swarn'); if (w && S.sh && S.sh.kind === 'o') w.innerHTML = srcWarn(S.sh.fa === undefined ? defSrc() : S.sh.fa, num($('#samt').value)); });
+  if ($('#samt')) $('#samt').addEventListener('input', () => { const ai = $('#samt'); if (ai) ai.className = 'amt' + (String(ai.value).length > 9 ? ' xlong' : String(ai.value).length > 6 ? ' long' : ''); const w = $('#swarn'); if (w && S.sh && S.sh.kind === 'o') w.innerHTML = srcWarn(S.sh.fa === undefined ? defSrc() : S.sh.fa, num($('#samt').value)); });
   document.querySelectorAll('[data-sk]').forEach((b) => b.onclick = () => { keepSheet(); S.sh.kind = b.dataset.sk; drawSheet(); });
   document.querySelectorAll('[data-sc]').forEach((b) => b.onclick = () => { keepSheet(); S.sh.cat = b.dataset.sc; S.sh.auto = false; S.sh.sub = 0; S.sh.adding = false; drawSheet(); });
+  const snL = $('#snote');
+  if (snL) snL.addEventListener('input', () => { const m2 = $('#smsg2'); if (!m2) return; if (snL.value.length >= MAXNOTE) m2.textContent = 'الملاحظة وصلت أقصى طول (' + MAXNOTE + ' حرف) — أي كلام زيادة مش هيتحفظ.'; else if (/أقصى طول/.test(m2.textContent)) m2.textContent = ''; });
   const sn2 = $('#snote'); if (sn2) sn2.addEventListener('input', () => { if (!S.sh || !S.sh.auto || S.sh.kind !== 'o' || S.sh.cat === 'save') return; const g = guessCat(sn2.value); if (g && g !== S.sh.cat) { const v = sn2.value, c0 = sn2.selectionStart; keepSheet(); S.sh.cat = g; S.sh.sub = 0; drawSheet(); const n = $('#snote'); if (n) { n.focus(); try { n.setSelectionRange(c0, c0); } catch (e) {} } } });
   document.querySelectorAll('[data-sub]').forEach((b) => b.onclick = () => { keepSheet(); const v = +b.dataset.sub; S.sh.sub = S.sh.sub === v ? 0 : v; drawSheet(); });
   const sn = $('#snew'); if (sn) sn.onclick = () => { keepSheet(); S.sh.adding = true; drawSheet(); setTimeout(() => { const i = $('#snl'); if (i) i.focus(); }, 60); };
