@@ -507,7 +507,6 @@ export function addCustomCat(name, b) {
 }
 
 export function mdHtml() {
-  const cats = CATS.map((c) => `<button type="button" class="mdcat ${c.v === S.sh.cat ? 'on' : ''}" data-sc="${c.v}">${ic(c.v)}<span>${esc(c.l)}</span></button>`).join('') + '<button type="button" class="mdcat" id="newcat">' + ic('plus') + '<span>تصنيف جديد</span></button>';
   let det = '';
   if (S.sh.cat === 'save') det = '<div class="mdhint">ادخار بدون فروع. اختار الهدف تحت.</div>';
   else {
@@ -516,7 +515,11 @@ export function mdHtml() {
   }
   const add = S.sh.adding && S.sh.cat !== 'save' ? `<div class="subadd"><input id="snl" type="text" maxlength="20" autocomplete="off" placeholder="اسم الفرع (مثلا: إنترنت)" value="${esc(S.sh.nl)}"><div class="chips">${SUBIC.map((g) => `<button type="button" class="chip sic ${S.sh.ng === g ? 'on' : ''}" data-sg="${g}" aria-label="${g}">${ic(g)}</button>`).join('')}</div><div class="srow2"><button class="btn" id="sadd" type="button">أضف الفرع</button><button class="btn ghost" id="sacx" type="button">إلغاء</button></div></div>` : '';
   const addc = S.sh.addc ? `<div class="subadd"><input id="cnn" type="text" maxlength="20" autocomplete="off" placeholder="اسم التصنيف (مثلا: حوافز)" value="${esc(S.sh.cn || '')}"><div class="chips"><button type="button" class="chip ${S.sh.cb === 'need' ? 'on' : ''}" data-cbk="need">ضرورة</button><button type="button" class="chip ${S.sh.cb !== 'need' ? 'on' : ''}" data-cbk="want">رغبة</button></div><div class="srow2"><button class="btn" id="cadd" type="button">أضف التصنيف</button><button class="btn ghost" id="ccx" type="button">إلغاء</button></div></div>` : '';
-  return `<div class="md"><div class="mdc">${cats}</div>${det}</div>${add}${addc}`;
+  const catBtn = (c) => `<button type="button" class="mdcat ${c.v === S.sh.cat ? 'on' : ''}" data-sc="${c.v}">${ic(c.v)}<span>${esc(c.l)}</span></button>`;
+  const parts = CATS.map(catBtn);
+  if (det) { const i = CATS.findIndex((c) => c.v === S.sh.cat); if (i >= 0) parts[i] = parts[i] + det; }
+  const cats = parts.join('') + '<button type="button" class="mdcat" id="newcat">' + ic('plus') + '<span>تصنيف جديد</span></button>';
+  return `<div class="md"><div class="mdc">${cats}</div></div>${add}${addc}`;
 }
 
 export function drawSheet() { drawSheet0(); syncLayers(); }
