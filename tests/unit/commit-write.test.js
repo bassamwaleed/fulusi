@@ -13,6 +13,7 @@ const setOnline = (v) => Object.defineProperty(navigator, 'onLine', { value: v, 
 const serverHas = (data, seen) => fbStub('runTransaction', async (db, fn) => fn({
   get: async () => ({ exists: () => true, data: () => data }),
   set: (r, payload) => { seen.push(payload); },
+  update: (r, payload) => { seen.push(payload); },
 }));
 
 beforeEach(() => {
@@ -94,5 +95,18 @@ describe('writeMain', () => {
     const out = await writeMain(ref, {}, 1000);
     expect(out.denied).toBe(true);
     expect(out.ok).toBe(false);
+  });
+});
+
+describe('the entry base comes from the server, not from the local cache', () => {
+  it('a cached root does not set eBase, so unsynced entries survive the first merge', async () => {
+    const { loadRoot } = await import('../../src/core01.js');
+    S.user = { uid: 'u1' };
+    S.wl = { n: 'محفظتي', x: [] };
+    S.eBase = eBaseOf([]);
+    loadRoot({ e: [e(1, 50, 'base')], nx: 2, th: 'dark' }, true);
+    expect(S.eBase.size).toBe(0);
+    loadRoot({ e: [e(1, 50, 'base')], nx: 2, th: 'dark' }, false);
+    expect(S.eBase.size).toBe(1);
   });
 });

@@ -245,7 +245,9 @@ export async function writeMain(ref, upd, ts) {
     const res = await runTransaction(S.db, async (tx) => {
       const sn = await tx.get(ref);
       const plan = planMerge({ srvData: sn.exists() ? sn.data() : {}, localE, baseE, upd, ts, rootBase: S.rootBase, nxMin });
-      tx.set(ref, plan.payload, { merge: true });
+      // update() writes a dotted key as a nested path; set(..., {merge:true}) writes the
+      // literal field name "msum.main" instead (proved on the emulator, see the PR body).
+      if (sn.exists()) tx.update(ref, plan.payload); else tx.set(ref, plan.payload);
       return plan;
     });
     Object.assign(out, { merged: res.merged, conflicts: res.conflicts, foreign: res.foreign, rootMoved: res.rootMoved, nextBase: res.nextBase, ok: true });
@@ -265,7 +267,9 @@ export async function commit(kinds) {
   if (S.emig && !S.entsReady && (kinds || ['main']).includes('main')) { S.syncState = 'بنحمّل حركاتك... جرب تاني بعد ثواني'; paintStatus(); return false; }
   const upd = buildUpd(kinds || ['main']);
   S.syncState = offNow() ? 'أوفلاين: اتحفظ على جهازك وهيتزامن لما النت يرجع' : 'جاري الحفظ...'; paintStatus();
-  const ref = doc(S.db, 'users', S.user.uid); let ok = false;
+  const ref = doc(S.db, 'users', S.user.uid);
+  let ok = false, wrote = false;
+  let offlineNow = false, mergedNote = false, conflictNote = false, rootNote = false, clashNote = false, deniedNote = false;
   try {
     try {
       if (!S.srvSeen || Date.now() - S.srvAt > 120000) {
@@ -278,7 +282,6 @@ export async function commit(kinds) {
     const ts = Date.now();
     const isMain = (kinds || ['main']).includes('main');
     if (S.emig && isMain) await writeEntryDiff();
-    let offlineNow = false, mergedNote = false, conflictNote = false, rootNote = false, clashNote = false, deniedNote = false;
     if (!S.emig && isMain && S.user) {
       const res = await writeMain(ref, upd, ts);
       if (res.ok) {
@@ -289,29 +292,38 @@ export async function commit(kinds) {
         }
         if (res.nextBase) S.rootBase = res.nextBase;
         offlineNow = res.offline;
+        wrote = !res.offline;
         mergedNote = res.foreign > 0;
         conflictNote = res.conflicts.length > 0;
         rootNote = res.rootMoved;
-      } else if (res.clash) { clashNote = true; ok = false; }
-      else if (res.denied) { deniedNote = true; ok = false; }
+      } else if (res.clash) clashNote = true;
+      else if (res.denied) deniedNote = true;
     } else {
-      try { await updateDoc(ref, { ...upd, updatedAt: ts }); }
+      try { await updateDoc(ref, { ...upd, updatedAt: ts }); wrote = true; }
       catch (e) {
-        if (e && (e.code === 'not-found' || e.code === 'permission-denied')) await setDoc(ref, { ...rootRaw(), updatedAt: ts });
+        if (e && (e.code === 'not-found' || e.code === 'permission-denied')) { await setDoc(ref, { ...rootRaw(), updatedAt: ts }); wrote = true; }
         else if (e && (e.code === 'unavailable' || offNow())) { await setDoc(ref, { ...upd, updatedAt: ts }, { merge: true }); offlineNow = true; }
         else throw e;
       }
     }
-    S.srvRev = ts; S.srvSeen = true; S.srvAt = Date.now();
-    S.wlegacy = false; S.syncState = 'تم الحفظ ومتزامن ✓'; ok = true;
-    if (offlineNow) S.syncState = 'أوفلاين: اتحفظ على جهازك وهيتزامن لما النت يرجع';
+    // only a write the server accepted moves the revision forward
+    if (wrote) {
+      S.srvRev = ts; S.srvSeen = true; S.srvAt = Date.now();
+      S.wlegacy = false; S.syncState = 'تم الحفظ ومتزامن ✓'; ok = true;
+    } else if (offlineNow) {
+      S.syncState = 'أوفلاين: اتحفظ على جهازك وهيتزامن لما النت يرجع'; ok = true;
+    }
     if (clashNote) {
       S.syncState = 'جهاز تاني سجّل في نفس اللحظة — محتاج تكتب حركتك تاني';
       try { const sn3 = await getDocFromServer(ref); if (sn3.exists()) { loadRoot(sn3.data()); S.rootBase = rootSig(sn3.data()); cacheLocal(); } } catch (e) {}
       toast('جهاز تاني سجّل في نفس اللحظة، حدّثنا الصفحة واكتب حركتك تاني');
-      ok = false;
     }
-    if (deniedNote) { S.syncState = 'مش قادر أحفظ التعديل ده'; toast('مش قادر أحفظ التعديل ده — يمكن عدّيت حد الخطة المجانية'); }
+    if (deniedNote) {
+      // the write never reached the server: take the server copy so the two sides agree
+      S.syncState = 'مش قادر أحفظ التعديل ده';
+      try { const sn4 = await getDocFromServer(ref); if (sn4.exists()) { loadRoot(sn4.data()); S.rootBase = rootSig(sn4.data()); cacheLocal(); } } catch (e) {}
+      toast('مش قادر أحفظ التعديل ده — يمكن عدّيت حد الخطة المجانية');
+    }
     if (rootNote) {
       try { const sn2 = await getDocFromServer(ref); if (sn2.exists()) { loadRoot(sn2.data()); S.rootBase = rootSig(sn2.data()); cacheLocal(); } } catch (e) {}
       toast('جهاز تاني عدّل بيانات تانية، حدّثنا الصفحة، راجع آخر تعديل واكتبه تاني لو ضاع');

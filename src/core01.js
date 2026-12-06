@@ -219,7 +219,9 @@ export async function migrate() {
 export function cacheLocal() { try { if (S.user) localStorage.setItem(lsKey(S.user.uid), JSON.stringify(rootRaw())); else if (S.guest) localStorage.setItem('fulusi.guest', JSON.stringify(S.mainStore)); } catch (e) {} }
 
 export function loadRoot(raw, fromCache) {
-  if (Array.isArray(raw.e)) S.eBase = eBaseOf(cleanE(raw.e));
+  // only the server copy is a valid base: a cache that still holds unsynced entries would
+  // make them look like the server already has them, and the first merge would drop them
+  if (Array.isArray(raw.e) && !fromCache) S.eBase = eBaseOf(cleanE(raw.e));
   S.emig = raw.emig === 1; S.lateRaw = S.emig && !fromCache ? raw : null;
   S.mainStore = clean(S.emig && !fromCache ? { ...raw, e: S.ents || (S.mainStore && S.mainStore.e) || [] } : raw);
   S.wl.n = String(raw.wn || 'محفظتي').slice(0, 20);

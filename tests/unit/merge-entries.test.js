@@ -7,7 +7,7 @@ import { mergeEntries, eBaseOf, entSig } from '../../src/core01.js';
 const e = (i, a, n) => ({ i, m: '2026-12', d: 1, k: 'o', c: 'food', a, n });
 
 describe('mergeEntries', () => {
-  it('keeps the entry another device added while we were offline', () => {
+  it('keeps the entry another device added while our copy was stale (mergeEntries only, not the offline queue)', () => {
     const base = [e(1, 50, 'base')];
     const snap = eBaseOf(base);
     const server = [...base, e(2, 111, 'A')];
