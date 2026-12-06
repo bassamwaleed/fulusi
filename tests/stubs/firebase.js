@@ -1,5 +1,17 @@
 // Stand-in for src/firebase.js so unit tests can import feature modules in Node.
+// Every export records its call and runs an override the test installs, so a test
+// can make runTransaction throw or updateDoc succeed without a real Firebase.
 const noop = () => {};
+const box = (globalThis.__fbStub = globalThis.__fbStub || { calls: [], over: {} });
+const mk = (name) => (...args) => {
+  box.calls.push({ name, args });
+  const f = box.over[name];
+  return f ? f(...args) : undefined;
+};
+export const fbCalls = () => box.calls;
+export const fbReset = () => { box.calls.length = 0; box.over = {}; };
+export const fbStub = (name, fn) => { box.over[name] = fn; };
+
 export const initializeApp = noop;
 export const getAuth = noop;
 export const onAuthStateChanged = noop;
@@ -18,22 +30,22 @@ export class EmailAuthProvider {}
 export const initializeFirestore = noop;
 export const persistentLocalCache = noop;
 export const connectFirestoreEmulator = noop;
-export const doc = noop;
-export const onSnapshot = noop;
-export const setDoc = noop;
-export const getDoc = noop;
-export const getDocFromServer = noop;
-export const getDocs = noop;
-export const collection = noop;
-export const updateDoc = noop;
-export const deleteDoc = noop;
-export const deleteField = noop;
-export const serverTimestamp = noop;
-export const arrayUnion = noop;
-export const arrayRemove = noop;
-export const query = noop;
-export const where = noop;
-export const writeBatch = noop;
-export const increment = noop;
-export const runTransaction = noop;
-export const waitForPendingWrites = noop;
+export const doc = mk('doc');
+export const onSnapshot = mk('onSnapshot');
+export const setDoc = mk('setDoc');
+export const getDoc = mk('getDoc');
+export const getDocFromServer = mk('getDocFromServer');
+export const getDocs = mk('getDocs');
+export const collection = mk('collection');
+export const updateDoc = mk('updateDoc');
+export const deleteDoc = mk('deleteDoc');
+export const deleteField = mk('deleteField');
+export const serverTimestamp = mk('serverTimestamp');
+export const arrayUnion = mk('arrayUnion');
+export const arrayRemove = mk('arrayRemove');
+export const query = mk('query');
+export const where = mk('where');
+export const writeBatch = mk('writeBatch');
+export const increment = mk('increment');
+export const runTransaction = mk('runTransaction');
+export const waitForPendingWrites = mk('waitForPendingWrites');

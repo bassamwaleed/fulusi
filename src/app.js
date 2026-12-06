@@ -1,7 +1,7 @@
 // Entry: runs the boot sequence after every module is loaded.
 import { S, EMPTY } from './state.js';
 import { initializeFirestore, persistentLocalCache, connectFirestoreEmulator, connectAuthEmulator, onAuthStateChanged, onSnapshot, doc } from './firebase.js';
-import { fb, auth, watchAd, lkGet, $, app, stopEnts, stopSubs, clean, cleanE, startSubs, lsKey, loadRoot, startPresence, writeStats, cacheLocal, startEnts, importLate, migrate, loadGold, pushOK, myTok, pushOn } from './core01.js';
+import { fb, auth, watchAd, lkGet, $, app, stopEnts, stopSubs, clean, cleanE, startSubs, lsKey, loadRoot, startPresence, writeStats, cacheLocal, startEnts, importLate, migrate, loadGold, rootSig, pushOK, myTok, pushOn } from './core01.js';
 import { lkShow, micKill, micSay, ADKEY, checkAdmin, logErr, warmCache, paintStatus, openSheet, ic, toast, drawSheet, applyRecurring } from './core02.js';
 import { qPrev, maybeTour, VRKEY, VRTTL, drawSheet0 } from './core03.js';
 import { render, layerClosers, closeTop, bootRetry, armBoot, XCSS, syncLayers } from './core07.js';
@@ -105,7 +105,7 @@ onAuthStateChanged(auth, (u) => {
   try { const c = localStorage.getItem(lsKey(u.uid)); if (c) { loadRoot(JSON.parse(c), true); S.loaded = true; } startPresence(u); writeStats(u); } catch (e) {}
   render();
   S.unsub = onSnapshot(doc(S.db, 'users', u.uid), { includeMetadataChanges: true }, (snap) => {
-    if (snap.exists()) { if (!snap.metadata.hasPendingWrites) { loadRoot(snap.data()); cacheLocal(); } }
+    if (snap.exists()) { if (!snap.metadata.hasPendingWrites) { loadRoot(snap.data()); S.rootBase = rootSig(snap.data()); cacheLocal(); } }
     if (!snap.metadata.fromCache && snap.exists()) { S.srvRev = +snap.data().updatedAt || 0; S.srvSeen = true; S.srvAt = Date.now(); }
     else if (snap.metadata.fromCache && !S.loaded) return;
     else if (!S.loaded) { S.store = S.mainStore = EMPTY(); S.wl = { n: 'محفظتي', x: [] }; S.aw = 'main'; }

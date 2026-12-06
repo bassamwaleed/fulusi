@@ -80,7 +80,66 @@ export const splitOn = () => splitTest || !!(S.cfg && S.cfg.split === true);
 
 export const entSig = (x) => JSON.stringify(Object.keys(x).sort().map((k) => [k, x[k]]));
 
+// Signature of everything in users/{uid} except the entries and the fields that change on every write,
+// so a commit can tell that another device changed a non-entry field in the meantime.
+export const rootSig = (o) => {
+  const c = { ...(o || {}) };
+  delete c.e; delete c.nx; delete c.updatedAt; delete c.emax; delete c.msum; delete c['msum.main'];
+  return JSON.stringify(Object.keys(c).sort().map((k) => [k, c[k]]));
+};
+
 export const entCol = () => collection(S.db, 'users', S.user.uid, 'entries');
+
+// Merge the entries we hold locally into the array the server has right now.
+// Appends entries another device added, applies our edits, honours deletes on both
+// sides, and refuses to guess when two devices picked the same id for different
+// entries: renumbering one of them would silently break the references other
+// documents keep (rc/gl/fa/db/wl), so the caller reloads instead.
+export function mergeEntries(srv, local, base) {
+  const out = new Map(srv.map((x) => [String(x.i), x]));
+  const conflicts = [];   // we edited an entry the other device deleted: keep our edit
+  const localIds = new Set();
+  for (const x of local) {
+    const id = String(x.i);
+    localIds.add(id);
+    if (!out.has(id)) {
+      const b = base.get(id);
+      if (b === undefined) { out.set(id, x); continue; }        // a new entry here: append it
+      if (b === entSig(x)) continue;                            // the other device deleted it, we did not touch it
+      out.set(id, x); conflicts.push(+id); continue;            // deleted there, edited here: keep the edit
+    }
+    const b = base.get(id);
+    if (b === undefined) {
+      // both sides created this id: same entry if identical, otherwise a real clash
+      if (entSig(out.get(id)) !== entSig(x)) {
+        const err = new Error('ENTRY_ID_CLASH');
+        err.code = 'ENTRY_ID_CLASH'; err.id = +id;
+        throw err;
+      }
+      continue;
+    }
+    if (b !== entSig(x)) out.set(id, x);
+  }
+  for (const id of base.keys()) if (!localIds.has(id)) out.delete(id);
+  const foreign = srv.filter((x) => !localIds.has(String(x.i)) && !base.has(String(x.i))).length;
+  return { merged: [...out.values()].sort((a, b) => a.i - b.i), conflicts, foreign };
+}
+
+// What one main-doc write should send. rootMoved means another device changed a
+// field that is not an entry: then our stale copy of those fields must not be
+// written at all, and the caller reloads and asks the user to re-enter the edit.
+export function planMerge({ srvData, localE, baseE, upd, ts, rootBase, nxMin }) {
+  const srv = cleanE((srvData || {}).e || []);
+  const r = mergeEntries(srv, localE, baseE);
+  const nx = Math.max(r.merged.reduce((m, x) => Math.max(m, +x.i || 0), 0) + 1, nxMin || 1);
+  const rootMoved = !!rootBase && rootSig(srvData) !== rootBase;
+  const payload = rootMoved
+    ? { e: r.merged, nx, updatedAt: ts }
+    : { ...upd, e: r.merged, nx, updatedAt: ts };
+  return { merged: r.merged, conflicts: r.conflicts, foreign: r.foreign, rootMoved, nx, payload, nextBase: rootSig({ ...(srvData || {}), ...payload }) };
+}
+
+export const eBaseOf = (arr) => new Map((arr || []).map((x) => [String(x.i), entSig(x)]));
 
 export function msumOf(arr) {
   const o = {};
@@ -129,7 +188,7 @@ export function importLate() {
   const mx = late.reduce((m, x) => Math.max(m, x.i), emax);
   S.mainStore = { ...S.mainStore, e: [...S.mainStore.e, ...late].sort((a, b) => a.i - b.i), nx: Math.max(S.mainStore.nx || 1, mx + 1) };
   if (S.aw === 'main') S.store = S.mainStore;
-  commit(['main']).then(() => updateDoc(doc(S.db, 'users', S.user.uid), { emax: mx })).catch(() => {}).finally(() => { S.lateBusy = false; });
+  commit(['main']).then((ok) => { if (ok === true) return updateDoc(doc(S.db, 'users', S.user.uid), { emax: mx }); }).catch(() => {}).finally(() => { S.lateBusy = false; });
 }
 
 export function stopEnts() { if (S.entUn) { try { S.entUn(); } catch (e) {} S.entUn = null; } S.ents = null; S.entsReady = false; S.entSnap = new Map(); }
@@ -160,6 +219,9 @@ export async function migrate() {
 export function cacheLocal() { try { if (S.user) localStorage.setItem(lsKey(S.user.uid), JSON.stringify(rootRaw())); else if (S.guest) localStorage.setItem('fulusi.guest', JSON.stringify(S.mainStore)); } catch (e) {} }
 
 export function loadRoot(raw, fromCache) {
+  // only the server copy is a valid base: a cache that still holds unsynced entries would
+  // make them look like the server already has them, and the first merge would drop them
+  if (Array.isArray(raw.e) && !fromCache) S.eBase = eBaseOf(cleanE(raw.e));
   S.emig = raw.emig === 1; S.lateRaw = S.emig && !fromCache ? raw : null;
   S.mainStore = clean(S.emig && !fromCache ? { ...raw, e: S.ents || (S.mainStore && S.mainStore.e) || [] } : raw);
   S.wl.n = String(raw.wn || 'محفظتي').slice(0, 20);
