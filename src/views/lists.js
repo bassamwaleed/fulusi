@@ -31,7 +31,7 @@ export function debtsView() {
     const t1 = new Date(TODAY + 'T12:00:00'); t1.setDate(t1.getDate() - 1); const Y = t1.getFullYear() + '-' + String(t1.getMonth() + 1).padStart(2, '0') + '-' + String(t1.getDate()).padStart(2, '0');
     const catn = x.w === 'me' ? (catOk(x.cg) ? dcatL(x.cg) : 'أخرى') : 'دخل';
     return `<div class="dsb" id="psb"></div><div class="dsheet" role="dialog">${XH((x.w === 'me' ? 'تسجيل دفعة' : 'تسجيل استلام') + ' · ' + x.p)}
-    <label for="pa" class="sub" style="margin:0">${x.w === 'me' ? 'المبلغ اللي دفعته' : 'المبلغ اللي استلمته'} (باقي ${fmt(rem)})</label><input id="pa" type="text" inputmode="decimal" value="${S.payKeep && S.payKeep.a !== undefined ? esc(S.payKeep.a) : (mo || (x.ty === 'open' ? '' : rem))}">
+    <label for="pa" class="sub" style="margin:0">${x.w === 'me' ? 'المبلغ اللي دفعته' : 'المبلغ اللي استلمته'} (باقي ${fmt(rem)})</label><input id="pa" type="text" inputmode="decimal" value="${S.payKeep && S.payKeep.a !== undefined ? esc(S.payKeep.a) : ''}" placeholder="باقي ${fmt(rem)}">
     <div class="chips" data-chips="pq">${mo && mo < rem ? `<button type="button" class="chip" data-pq="${mo}">القسط ${fmt(mo)}</button>` : ''}${rem > 1 ? `<button type="button" class="chip" data-pq="${Math.round(rem / 2)}">النص ${fmt(Math.round(rem / 2))}</button>` : ''}<button type="button" class="chip" data-pq="${rem}">الباقي كله ${fmt(rem)}</button></div>
     <div class="chips" data-chips="pdc"><button type="button" class="chip on" data-pdc="${TODAY}">النهارده</button><button type="button" class="chip" data-pdc="${Y}">امبارح</button><button type="button" class="chip" data-pdc="other">تاريخ تاني</button></div>
     <input id="pdt" type="text" inputmode="numeric" autocomplete="off" dir="ltr" maxlength="10" placeholder="يوم/شهر/سنة" value="${esc(S.payKeep && S.payKeep.dt ? S.payKeep.dt : dfld(TODAY))}" hidden style="margin-top:8px">
@@ -105,12 +105,16 @@ export function debtsView() {
   document.querySelectorAll('[data-qsadd]').forEach((b) => b.onclick = () => { pkeep(); S.qsAdd = 'pay'; render(); setTimeout(() => { const q = $('#qsn'); if (q) q.focus(); }, 50); });
   if ($('#qsno')) $('#qsno').onclick = () => { pkeep(); S.qsAdd = null; render(); };
   if ($('#qsok')) $('#qsok').onclick = () => { pkeep(); const f = qsCreate(); if (!f) return; S.payKeep.fa = f.i; S.qsAdd = null; save({ ...S.store, fa: [...S.store.fa, f] }); };
-  if ($('#pa')) $('#pa').addEventListener('input', pwarn); if (lg) lg.addEventListener('click', pwarn); pwarn();
+  if ($('#pa')) $('#pa').addEventListener('input', () => { if (S.payErr) { S.payErr = ''; const pe = $('#perr'); if (pe) pe.remove(); } pwarn(); }); if (lg) lg.addEventListener('click', pwarn); pwarn();
   const no = $('#pno'); if (no) no.onclick = () => { S.payOpen = null; S.payKeep = null; S.qsAdd = null; S.payErr = ''; S.payBusy = false; render(); };
   const go = $('#pgo'); if (go) go.onclick = async () => {
     if (S.payBusy) return;
-    const a = num($('#pa').value); if (!a) return; const x = S.store.db.find((y) => y.i === S.payOpen); if (!x) return;
-    const amt = Math.min(a, debtRem(x)) || a, logIt = lg.classList.contains('on');
+    const x = S.store.db.find((y) => y.i === S.payOpen); if (!x) return;
+    const rem0 = debtRem(x), a = num($('#pa').value);
+    pkeep();
+    if (!(a > 0)) { S.payErr = 'اكتب مبلغ الدفعة الأول.'; render(); return; }
+    if (a > rem0) { S.payErr = 'المبلغ أكبر من الباقي (' + fmt(rem0) + '). أقصى مبلغ تقدر تسجله ' + fmt(rem0) + '.'; render(); return; }
+    const amt = a, logIt = lg.classList.contains('on');
     let pd = dpld($('#pdt').value) || TODAY; if (pd > TODAY) pd = TODAY;
     const pm = pd.slice(0, 7), pdy = parseInt(pd.slice(8), 10);
     const eid = logIt ? S.store.nx : 0, np = { m: pm, d: pdy, a: amt }; if (eid) np.e = eid;

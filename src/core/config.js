@@ -538,7 +538,7 @@ export function proView() {
 }
 
 export async function requestLife() {
-  const msg = (t) => { S.lifeMsg = t; const m = $('#lrmsg'); if (m) m.textContent = t; };
+  const msg = (t) => { S.lifeReqMsg = t; const m = $('#lrmsg'); if (m) m.textContent = t; };
   if (!S.user) { toast('اعمل حساب الأول عشان الطلب يتحفظ.'); return; }
   const em = (($('#lremail') || {}).value || '').trim();
   if (!em) { msg('اكتب إيميلك.'); return; }
@@ -563,7 +563,7 @@ export function lifeView() {
   const rej = !!(rq && rq.status === 'rejected');
   const reqCard = pend
     ? `<div class="card" style="border-color:#d9b56b;background:#fdf8ec"><b style="font-size:14px">طلبك تحت المراجعة</b><div class="sub" style="font-size:13px">وصلنا طلبك ${dfmt(rq.at)} وهنراجعه في أقرب وقت. مش محتاج تعمل حاجة.</div></div>`
-    : `${rej ? `<div class="card" style="border-color:#e0a0a0;background:#fdf1f1"><b style="font-size:14px">الطلب اترفض</b><div class="sub" style="font-size:13px">تقدر تبعت طلب تاني لو حابب.</div></div>` : ''}<div class="card"><b style="font-size:14px">اطلب تفعيل مدى الحياة</b><div class="sub" style="font-size:13px;margin:2px 0 8px">ابعت طلبك وهنفعّلهولك على حسابك.</div><label for="lremail">إيميل حسابك</label><input id="lremail" type="email" dir="ltr" value="${esc((S.user && S.user.email) || '')}"${S.user ? '' : ' disabled'}><div class="srow2" style="margin-top:8px"><button class="btn" id="lrsend" type="button" style="width:100%;min-height:48px">اطلب تفعيل مدى الحياة</button></div><p class="sub bad" id="lrmsg" style="min-height:18px">${esc(S.lifeMsg)}</p></div>`;
+    : `${rej ? `<div class="card" style="border-color:#e0a0a0;background:#fdf1f1"><b style="font-size:14px">الطلب اترفض</b><div class="sub" style="font-size:13px">تقدر تبعت طلب تاني لو حابب.</div></div>` : ''}<div class="card"><b style="font-size:14px">اطلب تفعيل مدى الحياة</b><div class="sub" style="font-size:13px;margin:2px 0 8px">ابعت طلبك وهنفعّلهولك على حسابك.</div><label for="lremail">إيميل حسابك</label><input id="lremail" type="email" dir="ltr" value="${esc((S.user && S.user.email) || '')}"${S.user ? '' : ' disabled'}><div class="srow2" style="margin-top:8px"><button class="btn" id="lrsend" type="button" style="width:100%;min-height:48px">اطلب تفعيل مدى الحياة</button></div><p class="sub bad" id="lrmsg" style="min-height:18px">${esc(S.lifeReqMsg)}</p></div>`;
   shell(`<section style="text-align:center;margin-top:6px"><div style="width:64px;height:64px;border-radius:20px;background:#2a6f5c;color:#fff;display:flex;align-items:center;justify-content:center;font-size:34px;margin:0 auto 6px">✓</div><h2 style="margin:6px 0">فعّل اشتراكك مدى الحياة مجانًا</h2><p class="sub">كل مميزات فلوسي Pro مفتوحة على حسابك — من غير إعلانات ومن غير حدود، وبدون أي دفع.</p></section>
   ${on ? `<div class="card" style="border-color:#7bbf9a;background:#f2faf5"><div class="row"><div style="font-size:24px;color:#2a6f5c">✓</div><div style="flex:1"><b style="font-size:14px">اشتراكك مفعّل مدى الحياة</b><div class="sub" style="font-size:13px">كل المميزات مفتوحة على حسابك دلوقتي.</div></div></div><a class="btn" href="#home" style="display:block;text-align:center;text-decoration:none;margin-top:10px">يلا نبدأ</a></div>` : reqCard}
   <div class="card"><b style="font-size:14px">معاك كود اشتراك؟</b><div class="sub" style="font-size:13px;margin:2px 0 8px">اكتب الكود واتفعّل على طول.</div><input id="ltcode" type="text" placeholder="اكتب الكود" autocomplete="off" dir="ltr" style="text-transform:uppercase"><div class="srow2" style="margin-top:8px"><button class="btn sec" id="ltuse" type="button">تفعيل بالكود</button></div><p class="sub bad" id="ltmsg" style="min-height:18px">${esc(S.lifeMsg)}</p></div>
@@ -578,6 +578,7 @@ export async function lifeActivate(code) {
   if (!S.user) { toast('اعمل حساب الأول عشان التفعيل يتحفظ.'); return; }
   if (lifeOn()) { toast('اشتراكك مفعّل بالفعل ✓'); location.hash = '#settings'; return; }
   const c = String(code || '').trim().toUpperCase();
+  if (!c) { msg('اكتب الكود الأول'); return; }
   let extra = {};
   if (c) {
     const list = String((S.cfg && S.cfg.ltc) || '').split(',').map((x) => x.trim().toUpperCase()).filter(Boolean);
@@ -597,7 +598,7 @@ export async function lifeActivate(code) {
   S.mainStore = next; if (S.aw === 'main') S.store = next;
   commit(['main']).then((ok) => {
     if (ok === false) { msg('مقدرناش نفعّل دلوقتي. اتأكد من النت وجرب تاني.'); return; }
-    S.lifeMsg = ''; toast('اتفعّل اشتراكك مدى الحياة ✓');
+    S.lifeMsg = ''; S.lifeReqMsg = ''; toast('اتفعّل اشتراكك مدى الحياة ✓');
     location.hash = '#settings';
   }).catch(() => msg('مقدرش يفعّل دلوقتي. جرب تاني.'));
 }
@@ -675,11 +676,11 @@ export async function getTok() {
 }
 
 export async function pushOn() {
-  if (!pushOK()) { S.pushMsg = 'جهازك أو متصفحك مش بيدعم التنبيهات. على الآيفون ضيف التطبيق للشاشة الرئيسية الأول.'; return render(); }
+  if (!pushOK()) { S.pushMsg = 'جهازك أو متصفحك مش بيدعم التنبيهات. على الآيفون ضيف التطبيق للشاشة الرئيسية الأول.'; S.pushPerm = typeof Notification !== 'undefined' ? Notification.permission : null; return render(); }
   // The prompt can be swallowed (in-app browsers, a dialog the user dismisses) and some
   // browsers never resolve the promise at all, so the button needs a visible state and the
   // wait needs an end. Without this the button just looked dead.
-  S.pushBusy = true; S.pushMsg = 'بنسأل المتصفح على الإذن...'; render();
+  S.pushBusy = true; S.pushMsg = 'بنسأل المتصفح على الإذن...'; S.pushPerm = Notification.permission; render();
   try {
     const p = await Promise.race([
       Notification.requestPermission(),
@@ -698,6 +699,7 @@ export async function pushOn() {
       S.pushMsg = 'المتصفح ما فتحش نافذة الإذن. جرّب تاني، أو اسمح بالإشعارات من إعدادات الموقع.';
     }
   } catch (e) { S.pushMsg = 'معرفتش أفعّل التنبيهات: ' + (e.code || e.message || ''); }
+  S.pushPerm = Notification.permission;
   S.pushBusy = false;
   render();
 }
