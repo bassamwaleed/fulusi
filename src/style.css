@@ -242,3 +242,17 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 .empty p{color:var(--ink2);font-size:13px;line-height:1.7;margin:0 0 12px}
 .empty .btn{min-width:190px}
 .gsrc{display:block;color:var(--ink3);font-size:13px;margin-top:2px}
+
+/* merged from style.v144.css */
+.mdb .sbtn{flex:0 1 auto;width:auto;max-width:100%}
+.mdb .subhead{flex:1 0 100%;margin:6px 0 0}
+.mdb{display:flex;flex-wrap:wrap;gap:6px;overflow:visible;max-height:none;padding:2px 0}
+.mdcat{min-height:42px;padding:6px 8px;font-size:13px;gap:6px}
+.mdc{display:grid;grid-template-columns:1fr 1fr;gap:6px;overflow:visible;max-height:none;padding:2px 0}
+.md{display:block;max-height:none;margin:6px 0 8px}
+.sheetfoot{position:sticky;bottom:0;z-index:3;background:var(--card);margin:0 -18px;padding:8px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -10px 16px -14px rgba(0,0,0,.35)}
+.sheet{padding-bottom:0}
+.t2{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.tabadd button{width:50px;height:50px}
+.tabadd{margin-top:-6px}
+/* --- v144: defect fixes --- */

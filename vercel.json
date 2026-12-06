@@ -45,5 +45,17 @@
     }
   ],
   "buildCommand": "npm run build",
-  "outputDirectory": "dist"
+  "outputDirectory": "dist",
+  "redirects": [
+    {
+      "source": "/privacy-new.html",
+      "destination": "/privacy.html",
+      "permanent": true
+    },
+    {
+      "source": "/delete-account-new.html",
+      "destination": "/delete-account.html",
+      "permanent": true
+    }
+  ]
 }
