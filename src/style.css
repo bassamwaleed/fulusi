@@ -75,7 +75,7 @@ input.amt{width:60%!important;font-size:40px!important;font-weight:700;text-alig
 .cbtn{display:flex;flex-direction:column;align-items:center;gap:4px;border:1px solid var(--bd);background:var(--card);color:var(--ink2);border-radius:12px;padding:10px 2px;font:inherit;font-size:13px;cursor:pointer;min-height:64px}
 .cbtn.on{background:var(--teal);border-color:var(--teal);color:#fff}
 .big2{width:100%;margin-top:14px;font-size:17px}
-.srow,.srow2{display:flex;justify-content:space-between;align-items:center}
+.srow,.srow2{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 body.lock{overflow:hidden}
 .toast{position:fixed;z-index:60;left:50%;transform:translateX(-50%) translateY(20px);bottom:calc(92px + env(safe-area-inset-bottom));background:var(--btn);color:var(--btnt);padding:12px 18px;border-radius:12px;opacity:0;pointer-events:none;transition:.25s;max-width:90vw;text-align:center;font-weight:600}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
@@ -104,7 +104,8 @@ section{padding:18px 0 6px}
 .top .status{text-align:end;margin-top:4px}
 section>.btn,.card>.btn{display:block;width:100%}
 .row .btn,.srow2 .btn{margin:0}
-.srow2{gap:10px;margin-top:10px}
+.srow2{gap:10px;margin-top:10px;flex-wrap:wrap}
+.srow2 .btn{flex:1 1 auto;min-width:0;white-space:nowrap}
 .srow2 .btn.sec{flex:1}
 .srow2 .btn.ghost{color:var(--red);border:1px solid var(--bd);min-height:44px;padding:8px 16px}
 .tabbar{padding:4px 2px calc(4px + env(safe-area-inset-bottom));align-items:flex-end}

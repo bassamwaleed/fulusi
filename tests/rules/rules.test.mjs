@@ -69,6 +69,14 @@ await t('error log with an extra field', 'deny', () => addDoc(collection(u, 'err
 await t('error log in someone else name', 'deny', () => addDoc(collection(u, 'errlog'), { by: 'mallory', msg: 'general:unknown', at: serverTimestamp() }));
 
 
+// The exact payload logErr() writes today: a hashed asset URL in `file`, a real
+// line number, and the build string in `ver`. The old client (the one live now)
+// still sends by/msg/at only, and must keep working after these rules deploy.
+await t('error log exactly as the app writes it', 'allow', () => addDoc(collection(u, 'errlog'), { by: 'newbie', msg: 'general:unknown @core02.js:214 v0.2.0-local', ver: '0.2.0-local', file: 'https://fulusiii.vercel.app/assets/core02-BCiikskc.js', line: 214, at: serverTimestamp() }));
+await t('error log with no file and line 0', 'allow', () => addDoc(collection(u, 'errlog'), { by: 'newbie', msg: 'promise:unknown v0.2.0-local', ver: '0.2.0-local', file: '', line: 0, at: serverTimestamp() }));
+await t('error log from the old client (by, msg, at only)', 'allow', () => addDoc(collection(u, 'errlog'), { by: 'newbie', msg: 'general:unknown', at: serverTimestamp() }));
+await t('error log stamped with the device clock', 'deny', () => addDoc(collection(u, 'errlog'), { by: 'newbie', msg: 'general:unknown', at: now }));
+
 // --- life / lifereq / lifecodes: the flow the live app already uses
 const lifeUser = db('lifeuser');
 await env.withSecurityRulesDisabled(async (ctx) => {
