@@ -1,14 +1,14 @@
 // Secondary screens (settings, admin, feedback), loaded on demand.
 import { S } from '../state.js';
-import { checkAdmin, save, ic, budgetRows, subUsage, goalBox, pushSection, lockHtml, bindPush, bindLock, toast, addIncSrc, addCustomCat, nid, bindGoalBox, stats, admLoad } from '../core02.js';
+import { checkAdmin, save, ic, budgetRows, subUsage, goalBox, pushSection, lockHtml, bindPush, bindLock, toast, addIncSrc, addCustomCat, nid, bindGoalBox, stats, admLoad } from '../core/actions.js';
 import { fmt, esc, num, digits, mkey } from '../lib/format.js';
 import { gFmt, goldGrams, zakatCalc } from '../lib/gold.js';
-import { $, CATS, bOf, acc, subList, catLabel, goldHtml, lifeOn, curName, loadGold, goldTick, subOn, featOk, pfOn, openPro, clean, DAY, tms, admLog, fb, PRESETS, app } from '../core01.js';
-import { shell, chipsHtml, nrm, loadVRules } from '../core03.js';
-import { accDelHtml, bindAccDel, rbKey } from '../core05.js';
-import { dfmt } from '../core06.js';
-import { VER, LR } from '../core04.js';
-import { effIOS, installedMode, iosTipHidden, GCSS, render } from '../core07.js';
+import { $, CATS, bOf, acc, subList, catLabel, goldHtml, lifeOn, curName, loadGold, goldTick, subOn, featOk, pfOn, openPro, clean, DAY, tms, admLog, fb, PRESETS, app } from '../core/config.js';
+import { shell, chipsHtml, nrm, loadVRules } from '../core/ui-shell.js';
+import { accDelHtml, bindAccDel, rbKey } from '../core/reports.js';
+import { dfmt } from '../core/notify.js';
+import { VER, LR } from '../core/entries.js';
+import { effIOS, installedMode, iosTipHidden, GCSS, render } from '../core/render.js';
 import { setDoc, doc, collection, serverTimestamp, getDocs, deleteDoc, updateDoc } from '../firebase.js';
 
 export function settingsView() {

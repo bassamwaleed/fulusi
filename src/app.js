@@ -1,11 +1,11 @@
 // Entry: runs the boot sequence after every module is loaded.
 import { S, EMPTY } from './state.js';
 import { initializeFirestore, persistentLocalCache, connectFirestoreEmulator, connectAuthEmulator, onAuthStateChanged, onSnapshot, doc } from './firebase.js';
-import { fb, auth, watchAd, lkGet, $, app, stopEnts, stopSubs, clean, cleanE, startSubs, lsKey, loadRoot, startPresence, writeStats, cacheLocal, startEnts, importLate, migrate, loadGold, pushOK, myTok, pushOn } from './core01.js';
-import { lkShow, micKill, micSay, ADKEY, checkAdmin, logErr, warmCache, paintStatus, openSheet, ic, toast, drawSheet, applyRecurring } from './core02.js';
-import { qPrev, maybeTour, VRKEY, VRTTL, drawSheet0 } from './core03.js';
-import { render, layerClosers, closeTop, bootRetry, armBoot, XCSS, syncLayers } from './core07.js';
-import { loadInShares } from './core04.js';
+import { fb, auth, watchAd, lkGet, $, app, stopEnts, stopSubs, clean, cleanE, startSubs, lsKey, loadRoot, startPresence, writeStats, cacheLocal, startEnts, importLate, migrate, loadGold, pushOK, myTok, pushOn } from './core/config.js';
+import { lkShow, micKill, micSay, ADKEY, checkAdmin, logErr, warmCache, paintStatus, openSheet, ic, toast, drawSheet, applyRecurring } from './core/actions.js';
+import { qPrev, maybeTour, VRKEY, VRTTL, drawSheet0 } from './core/ui-shell.js';
+import { render, layerClosers, closeTop, bootRetry, armBoot, XCSS, syncLayers } from './core/render.js';
+import { loadInShares } from './core/entries.js';
 
 try { S.db = initializeFirestore(fb, { localCache: persistentLocalCache(), experimentalAutoDetectLongPolling: true }); } catch (e) { S.db = initializeFirestore(fb, { experimentalAutoDetectLongPolling: true }); }
 
