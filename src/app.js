@@ -1,7 +1,7 @@
 // Entry: runs the boot sequence after every module is loaded.
 import { S, EMPTY } from './state.js';
 import { initializeFirestore, persistentLocalCache, connectFirestoreEmulator, connectAuthEmulator, onAuthStateChanged, onSnapshot, doc } from './firebase.js';
-import { fb, auth, watchAd, lkGet, $, app, stopEnts, stopSubs, clean, cleanE, startSubs, lsKey, loadRoot, startPresence, writeStats, cacheLocal, startEnts, importLate, migrate, loadGold, rootSig, pushOK, myTok, pushOn, offLoad, offApply } from './core/config.js';
+import { fb, auth, watchAd, lkGet, $, app, stopEnts, stopSubs, clean, cleanE, startSubs, lsKey, loadRoot, startPresence, writeStats, cacheLocal, keepLocalOverCache, startEnts, importLate, migrate, loadGold, rootSig, pushOK, myTok, pushOn, offLoad, offApply } from './core/config.js';
 import { lkShow, micKill, micSay, ADKEY, checkAdmin, logErr, warmCache, paintStatus, openSheet, ic, toast, drawSheet, applyRecurring, flushOffline } from './core/actions.js';
 import { qPrev, maybeTour, VRKEY, VRTTL, drawSheet0 } from './core/ui-shell.js';
 import { render, layerClosers, closeTop, bootRetry, armBoot, XCSS, syncLayers } from './core/render.js';
@@ -101,10 +101,13 @@ onAuthStateChanged(auth, (u) => {
   if (!u) { stopSubs(); S.store = S.mainStore = EMPTY(); S.wl = { n: 'محفظتي', x: [] }; S.aw = 'main'; S.srvRev = 0; S.srvSeen = false; S.guest = true; try { const g = JSON.parse(localStorage.getItem('fulusi.guest') || 'null'); if (g && Array.isArray(g.e)) { S.mainStore = S.store = clean({ ...g, e: cleanE(g.e) }); } } catch (e) {} S.loaded = true; return render(); }
   S.guest = false; S.authWanted = false; try { localStorage.setItem('fls.tour', '1'); } catch (e) {} { const t = document.getElementById('tour'); if (t) t.remove(); }
   startSubs(u);
-  try { const c = localStorage.getItem(lsKey(u.uid)); if (c) { loadRoot(JSON.parse(c), true); S.loaded = true; } offLoad(); offApply(); startPresence(u); writeStats(u); } catch (e) {}
+  try { const c = localStorage.getItem(lsKey(u.uid)); if (c) { const raw = JSON.parse(c); loadRoot(raw, true); S.srvRev = +raw.updatedAt || S.srvRev; S.loaded = true; } offLoad(); offApply(); startPresence(u); writeStats(u); } catch (e) {}
   render();
   S.unsub = onSnapshot(doc(S.db, 'users', u.uid), { includeMetadataChanges: true }, (snap) => {
-    if (snap.exists()) { if (!snap.metadata.hasPendingWrites) { loadRoot(snap.data()); S.rootBase = rootSig(snap.data()); cacheLocal(); } }
+    if (snap.exists()) {
+      const snapRev = +snap.data().updatedAt || 0;
+      if (!snap.metadata.hasPendingWrites && !keepLocalOverCache(snap.metadata.fromCache, S.loaded, S.srvRev, snapRev)) { loadRoot(snap.data()); S.rootBase = rootSig(snap.data()); cacheLocal(); }
+    }
     if (!snap.metadata.fromCache && snap.exists()) { S.srvRev = +snap.data().updatedAt || 0; S.srvSeen = true; S.srvAt = Date.now(); }
     else if (snap.metadata.fromCache && !S.loaded) return;
     else if (!S.loaded) { S.store = S.mainStore = EMPTY(); S.wl = { n: 'محفظتي', x: [] }; S.aw = 'main'; }

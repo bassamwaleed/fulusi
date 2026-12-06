@@ -68,6 +68,12 @@ export const refreshClock = () => { const t = new Date(); if (t.getDate() !== S.
 
 export const lsKey = (uid) => 'fulusi.v1.' + uid;
 
+// The Firestore IndexedDB cache and the localStorage copy are two local copies of the same
+// document, and after a reload the older one can answer first. A snapshot that came from the
+// cache must never replace a local copy that is the same age or newer: that is how four
+// entries became two and the income, budget and debt disappeared.
+export const keepLocalOverCache = (fromCache, loaded, localRev, snapRev) => !!(fromCache && loaded && (+localRev || 0) >= (+snapRev || 0));
+
 export const awKey = (uid) => 'fulusi.aw.' + uid;
 
 // Entries created while offline. They are not in the server document yet, so the snapshot that
