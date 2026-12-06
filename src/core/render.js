@@ -86,6 +86,10 @@ function ntPermCard() {
   } catch (e) { return ''; }
 }
 export function ntView() {
+  // The permission can change while the screen is open (the user allows it in the browser
+  // settings and comes back). A message written for the old state must not sit under the
+  // "التنبيهات مفعّلة" card.
+  if (S.pushMsg && typeof Notification !== 'undefined' && S.pushPerm !== Notification.permission) S.pushMsg = '';
   const al = ntAlerts();
   const tsm = ntGet('ts', {}); let tch = false;
   al.forEach((a) => { if (!tsm[a.id]) { tsm[a.id] = Date.now(); tch = true; } });

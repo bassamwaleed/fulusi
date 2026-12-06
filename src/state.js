@@ -65,6 +65,7 @@ S.pvAs = '';
 
 S.lifeShown = false;
 S.lifeMsg = '';
+S.lifeReqMsg = '';
 
 S.lifeReq = null;
 S.lifeReqUid = '';
@@ -77,6 +78,7 @@ S.statE = null;
 
 S.pushDoc = null;
 S.pushMsg = '';
+S.pushPerm = null;
 S.pushBusy = false;
 S.pushUn = null;
 
