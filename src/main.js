@@ -20,12 +20,5 @@ function showRetry() {
   };
 }
 
-if (/\.github\.io$/.test(location.hostname)) {
-  const t = 'https://fulusiii.vercel.app/' + location.search + location.hash;
-  document.getElementById('app').innerHTML = '<style>.mv{max-width:420px;margin:0 auto;padding:70px 24px;text-align:center;font-family:Cairo,\'Segoe UI\',Tahoma,sans-serif}.mv h1{font-size:30px;margin:0 0 10px}.mv p{color:#585254;line-height:1.8;margin:6px 0}.mv a{display:block;margin:22px 0 8px;padding:13px 20px;border-radius:12px;background:#251f21;color:#fff;text-decoration:none;font-weight:600}.mv small{color:#8d8688}</style><div class="mv"><h1>اتنقلنا 👋</h1><p>فلوسي بقى على رابط جديد.</p><p>هتتحوّل لوحدك خلال ثواني. بياناتك محفوظة على حسابك، سجّل دخولك بنفس الإيميل أو حساب جوجل وهتلاقي كل حاجة زي ما هي.</p><a id="mvgo" href="https://fulusiii.vercel.app/">افتح فلوسي</a><small>fulusiii.vercel.app</small></div>';
-  document.getElementById('mvgo').href = t;
-  setTimeout(() => location.replace(t), 3500);
-} else {
-  const timer = setTimeout(showRetry, 25000);
-  import('./app.js').then(() => clearTimeout(timer)).catch((err) => { console.error('APP_MODULE_FAILED', err); clearTimeout(timer); showRetry(); });
-}
+const timer = setTimeout(showRetry, 25000);
+import('./app.js').then(() => clearTimeout(timer)).catch((err) => { console.error('APP_MODULE_FAILED', err); clearTimeout(timer); showRetry(); });
