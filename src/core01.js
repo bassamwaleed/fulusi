@@ -441,7 +441,7 @@ export function subBar() {
   return '';
 }
 
-export function stopSubs() { if (S.presT) { clearInterval(S.presT); S.presT = null; } S.presBeat = null; S.subUns.forEach((f) => f()); S.subUns = []; S.shAttached = false; S.cfg = null; S.sub = null; S.isAdm = false; S.allSubs = []; S.shOwn = null; S.shLast = new Map(); S.inShares = []; S.inState = ''; S.inAt = 0; S.codeSt = new Map(); S.memOwn = []; S.shCodeMsg = ''; }
+export function stopSubs() { if (S.presT) { clearInterval(S.presT); S.presT = null; } S.presBeat = null; S.subUns.forEach((f) => f()); S.subUns = []; S.shAttached = false; S.cfg = null; S.cfgReady = false; S.subReady = false; S.sub = null; S.isAdm = false; S.allSubs = []; S.shOwn = null; S.shLast = new Map(); S.inShares = []; S.inState = ''; S.inAt = 0; S.codeSt = new Map(); S.memOwn = []; S.shCodeMsg = ''; }
 
 export async function startSubs(u) {
   stopSubs();
@@ -455,8 +455,8 @@ export async function startSubs(u) {
   if (!S.user || S.user.uid !== u.uid) { return; }
   loadOwnShareData(true);
   S.subUns.push(onSnapshot(doc(S.db, 'push', u.uid), (sn) => { S.pushDoc = sn.exists() ? sn.data() : null; if (S.tab === 'settings') render(); }, () => {}));
-  S.subUns.push(onSnapshot(doc(S.db, 'config', 'app'), (sn) => { S.cfg = sn.exists() ? sn.data() : null; render(); }, () => {}));
-  S.subUns.push(onSnapshot(ref, (sn) => { S.sub = sn.exists() ? sn.data() : null; render(); }, () => {}));
+  S.subUns.push(onSnapshot(doc(S.db, 'config', 'app'), (sn) => { S.cfg = sn.exists() ? sn.data() : null; S.cfgReady = true; render(); }, () => { S.cfgReady = true; render(); }));
+  S.subUns.push(onSnapshot(ref, (sn) => { S.sub = sn.exists() ? sn.data() : null; S.subReady = true; render(); }, () => { S.subReady = true; render(); }));
   S.subUns.push(onSnapshot(collection(S.db, 'subs'), (sn) => { if (sn.metadata.fromCache) return; S.isAdm = true; S.allSubs = sn.docs.map((x) => ({ id: x.id, ...x.data() })); admLoad().then(() => render()); }, () => { S.isAdm = false; S.allSubs = []; render(); }));
 }
 
