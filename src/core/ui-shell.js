@@ -15,6 +15,12 @@ export function drawSheet0() {
     const fb = $('#fab'), fr = fb ? fb.getBoundingClientRect() : null, cx = fr ? Math.round(fr.left + fr.width / 2) : Math.round(innerWidth / 2), bt = fr ? Math.round(innerHeight - fr.top + 12) : 100;
     const svg = (p) => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round"><path d="${p}"/></svg>`;
     el.innerHTML = `<style>.sdscrim{position:fixed;inset:0;background:rgba(20,28,25,.24);z-index:70;animation:sdf .2s ease both}.sddial{position:fixed;transform:translateX(-50%);z-index:71;display:flex;flex-direction:column;align-items:stretch;gap:10px;width:156px}.sdb{display:flex;align-items:center;gap:12px;height:50px;border:0;border-radius:25px;padding:0 8px;background:var(--card);color:var(--ink);font-family:inherit;font-size:16px;font-weight:700;box-shadow:0 10px 28px rgba(0,0,0,.2),0 1px 3px rgba(0,0,0,.12);cursor:pointer;opacity:0;transform-origin:50% 100%;transform:translateY(34px) scale(.5);animation:sdp .34s cubic-bezier(.22,1.25,.36,1) forwards}.sdb.inc{animation-delay:.03s}.sdb.out{animation-delay:.09s}.sdb:active{transform:scale(.97)}.sdb span{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;flex:none}.sdb b{flex:1;text-align:center;padding-inline-end:26px}.sdb.out span{background:#d33a45}.sdb.inc span{background:#4f9a88}@keyframes sdp{to{opacity:1;transform:none}}@keyframes sdf{from{opacity:0}}</style><div class="sdscrim" id="scrim"></div><div class="sddial" style="left:${cx}px;bottom:${bt}px"><button type="button" class="sdb inc" data-pk="i"><span>${svg('M12 5v14M5 12h14')}</span><b>دخل</b></button><button type="button" class="sdb out" data-pk="o"><span>${svg('M5 12h14')}</span><b>مصروف</b></button></div>`;
+    // The dial floats above the tab bar and can land on the empty card's own
+    // "سجّل أول حركة" button. Lift it just clear of that button instead of hiding it.
+    { const dl = el.querySelector('.sddial'), cta = document.querySelector('[data-emp="add"]');
+      if (dl && cta) { const d = dl.getBoundingClientRect(), c = cta.getBoundingClientRect();
+        const need = Math.round(d.bottom - c.top + 12);
+        if (need > 0 && d.top - need > 56) dl.style.bottom = (bt + need) + 'px'; } }
     $('#scrim').onclick = closeSheet;
     document.querySelectorAll('[data-pk]').forEach((b) => b.onclick = () => { S.sh.kind = b.dataset.pk; S.sh.pick = false; drawSheet(); });
     return;
