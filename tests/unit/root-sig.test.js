@@ -6,8 +6,8 @@ import { rootSig } from '../../src/core01.js';
 
 describe('rootSig', () => {
   it('ignores the entries and the fields that move on every write', () => {
-    const a = { th: 'dark', e: [1, 2], updatedAt: 10, emax: 3, 'msum.main': { '2026-12': { o: 5 } } };
-    const b = { th: 'dark', e: [9, 9, 9], updatedAt: 99, emax: 42, 'msum.main': { '2026-12': { o: 1 } } };
+    const a = { th: 'dark', e: [1, 2], nx: 3, updatedAt: 10, emax: 3, 'msum.main': { '2026-12': { o: 5 } } };
+    const b = { th: 'dark', e: [9, 9, 9], nx: 4, updatedAt: 99, emax: 42, 'msum.main': { '2026-12': { o: 1 } } };
     expect(rootSig(a)).toBe(rootSig(b));
   });
 

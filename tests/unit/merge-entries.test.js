@@ -7,22 +7,30 @@ import { mergeEntries, eBaseOf, entSig } from '../../src/core01.js';
 const e = (i, a, n) => ({ i, m: '2026-12', d: 1, k: 'o', c: 'food', a, n });
 
 describe('mergeEntries', () => {
-  it('keeps the entry another device added at the same moment', () => {
+  it('keeps the entry another device added while we were offline', () => {
     const base = [e(1, 50, 'base')];
     const snap = eBaseOf(base);
-    const server = [...base, e(2, 111, 'A')];          // device A already wrote
-    const local = [...base, e(2, 222, 'B')];            // device B is stale, its own id 2
-    const { merged } = mergeEntries(server, local, snap);
-    expect(merged.map((x) => x.n).sort()).toEqual(['A', 'B', 'base']);
-    expect(merged.reduce((s, x) => s + x.a, 0)).toBe(50 + 111 + 222);
+    const server = [...base, e(2, 111, 'A')];
+    const local = base;
+    const { merged, foreign } = mergeEntries(server, local, snap);
+    expect(merged.map((x) => x.n).sort()).toEqual(['A', 'base']);
+    expect(merged.reduce((s, x) => s + x.a, 0)).toBe(50 + 111);
+    expect(foreign).toBe(1);
   });
 
-  it('gives a fresh id when two devices picked the same one', () => {
+  it('refuses to renumber when two devices picked the same id for different entries', () => {
     const base = [e(1, 50, 'base')];
-    const { merged, remap } = mergeEntries([...base, e(2, 111, 'A')], [...base, e(2, 222, 'B')], eBaseOf(base));
-    expect(new Set(merged.map((x) => x.i)).size).toBe(merged.length);
-    expect(remap.get(2)).toBe(3);
-    expect(merged.find((x) => x.n === 'B').i).toBe(3);
+    let code = '';
+    try { mergeEntries([...base, e(2, 111, 'A')], [...base, e(2, 222, 'B')], eBaseOf(base)); }
+    catch (err) { code = err.code; }
+    expect(code).toBe('ENTRY_ID_CLASH');
+  });
+
+  it('treats the same id with the same content as the same entry', () => {
+    const base = [e(1, 50, 'base')];
+    const { merged, foreign } = mergeEntries([...base, e(2, 111, 'A')], [...base, e(2, 111, 'A')], eBaseOf(base));
+    expect(merged.map((x) => x.i)).toEqual([1, 2]);
+    expect(foreign).toBe(0);
   });
 
   it('applies an edit of an entry we already had', () => {
@@ -39,11 +47,33 @@ describe('mergeEntries', () => {
     expect(merged.map((x) => x.i)).toEqual([1]);
   });
 
+  it('does not bring back an entry the other device deleted', () => {
+    const base = [e(1, 50, 'base'), e(2, 111, 'A')];
+    const { merged, conflicts } = mergeEntries([e(1, 50, 'base')], base, eBaseOf(base));
+    expect(merged.map((x) => x.i)).toEqual([1]);
+    expect(conflicts).toEqual([]);
+  });
+
+  it('keeps our edit when the other device deleted the same entry', () => {
+    const base = [e(1, 50, 'base'), e(2, 111, 'A')];
+    const local = [e(1, 50, 'base'), e(2, 999, 'A-edited')];
+    const { merged, conflicts } = mergeEntries([e(1, 50, 'base')], local, eBaseOf(base));
+    expect(merged.find((x) => x.i === 2).a).toBe(999);
+    expect(conflicts).toEqual([2]);
+  });
+
+  it('counts the entries the other device added', () => {
+    const base = [e(1, 50, 'base')];
+    const { foreign } = mergeEntries([...base, e(2, 111, 'A')], base, eBaseOf(base));
+    expect(foreign).toBe(1);
+  });
+
   it('is a no-op when nothing changed elsewhere', () => {
     const base = [e(1, 50, 'base'), e(2, 111, 'A')];
-    const { merged, remap } = mergeEntries(base, base, eBaseOf(base));
+    const { merged, foreign, conflicts } = mergeEntries(base, base, eBaseOf(base));
     expect(merged).toEqual(base);
-    expect(remap.size).toBe(0);
     expect(merged.map(entSig)).toEqual(base.map(entSig));
+    expect(foreign).toBe(0);
+    expect(conflicts).toEqual([]);
   });
 });

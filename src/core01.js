@@ -84,30 +84,59 @@ export const entSig = (x) => JSON.stringify(Object.keys(x).sort().map((k) => [k,
 // so a commit can tell that another device changed a non-entry field in the meantime.
 export const rootSig = (o) => {
   const c = { ...(o || {}) };
-  delete c.e; delete c.updatedAt; delete c.emax; delete c.msum; delete c['msum.main'];
+  delete c.e; delete c.nx; delete c.updatedAt; delete c.emax; delete c.msum; delete c['msum.main'];
   return JSON.stringify(Object.keys(c).sort().map((k) => [k, c[k]]));
 };
 
 export const entCol = () => collection(S.db, 'users', S.user.uid, 'entries');
 
 // Merge the entries we hold locally into the array the server has right now.
-// Appends entries another device added, applies our deletes and edits, and gives
-// a fresh id to any new entry whose id another device already took.
+// Appends entries another device added, applies our edits, honours deletes on both
+// sides, and refuses to guess when two devices picked the same id for different
+// entries: renumbering one of them would silently break the references other
+// documents keep (rc/gl/fa/db/wl), so the caller reloads instead.
 export function mergeEntries(srv, local, base) {
   const out = new Map(srv.map((x) => [String(x.i), x]));
-  const remap = new Map();
-  let maxId = Math.max(0, ...srv.map((x) => +x.i || 0), ...local.map((x) => +x.i || 0));
+  const conflicts = [];   // we edited an entry the other device deleted: keep our edit
   const localIds = new Set();
   for (const x of local) {
     const id = String(x.i);
     localIds.add(id);
-    if (!out.has(id)) { out.set(id, x); continue; }
+    if (!out.has(id)) {
+      const b = base.get(id);
+      if (b === undefined) { out.set(id, x); continue; }        // a new entry here: append it
+      if (b === entSig(x)) continue;                            // the other device deleted it, we did not touch it
+      out.set(id, x); conflicts.push(+id); continue;            // deleted there, edited here: keep the edit
+    }
     const b = base.get(id);
-    if (b === undefined) { const nid2 = ++maxId; out.set(String(nid2), { ...x, i: nid2 }); remap.set(+id, nid2); continue; }
+    if (b === undefined) {
+      // both sides created this id: same entry if identical, otherwise a real clash
+      if (entSig(out.get(id)) !== entSig(x)) {
+        const err = new Error('ENTRY_ID_CLASH');
+        err.code = 'ENTRY_ID_CLASH'; err.id = +id;
+        throw err;
+      }
+      continue;
+    }
     if (b !== entSig(x)) out.set(id, x);
   }
   for (const id of base.keys()) if (!localIds.has(id)) out.delete(id);
-  return { merged: [...out.values()].sort((a, b) => a.i - b.i), remap };
+  const foreign = srv.filter((x) => !localIds.has(String(x.i)) && !base.has(String(x.i))).length;
+  return { merged: [...out.values()].sort((a, b) => a.i - b.i), conflicts, foreign };
+}
+
+// What one main-doc write should send. rootMoved means another device changed a
+// field that is not an entry: then our stale copy of those fields must not be
+// written at all, and the caller reloads and asks the user to re-enter the edit.
+export function planMerge({ srvData, localE, baseE, upd, ts, rootBase, nxMin }) {
+  const srv = cleanE((srvData || {}).e || []);
+  const r = mergeEntries(srv, localE, baseE);
+  const nx = Math.max(r.merged.reduce((m, x) => Math.max(m, +x.i || 0), 0) + 1, nxMin || 1);
+  const rootMoved = !!rootBase && rootSig(srvData) !== rootBase;
+  const payload = rootMoved
+    ? { e: r.merged, nx, updatedAt: ts }
+    : { ...upd, e: r.merged, nx, updatedAt: ts };
+  return { merged: r.merged, conflicts: r.conflicts, foreign: r.foreign, rootMoved, nx, payload, nextBase: rootSig({ ...(srvData || {}), ...payload }) };
 }
 
 export const eBaseOf = (arr) => new Map((arr || []).map((x) => [String(x.i), entSig(x)]));
