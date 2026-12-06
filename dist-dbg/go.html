@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>فلوسي</title>
+<meta http-equiv="refresh" content="3;url=/">
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"6d22947c3f67445fb55578b9c61886d8"}'></script>
+</head>
+<body style="font-family:sans-serif;text-align:center;padding-top:40vh">
+<p>بنحوّلك لفلوسي…</p>
+<script>
+(function(){
+  var allowed={fb:1,insta:1,tiktok:1,whatsapp:1,telegram:1,direct:1};
+  var m=location.pathname.match(/^\/go\/([^\/]+)/); var src=(m&&decodeURIComponent(m[1]))||new URLSearchParams(location.search).get('src')||'direct';
+  if(!allowed[src])src='direct';
+  try{localStorage.setItem('fulusi.src',JSON.stringify({s:src,t:Date.now()}))}catch(e){}
+  setTimeout(function(){location.replace('/?src='+encodeURIComponent(src))},600);
+})();
+</script>
+</body>
+</html>

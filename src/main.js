@@ -27,5 +27,5 @@ if (/\.github\.io$/.test(location.hostname)) {
   setTimeout(() => location.replace(t), 3500);
 } else {
   const timer = setTimeout(showRetry, 25000);
-  import('./app.js').then(() => clearTimeout(timer)).catch(() => { clearTimeout(timer); showRetry(); });
+  import('./app.js').then(() => clearTimeout(timer)).catch((err) => { console.error('APP_MODULE_FAILED', err); clearTimeout(timer); showRetry(); });
 }
