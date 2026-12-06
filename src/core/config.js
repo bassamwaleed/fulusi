@@ -670,14 +670,29 @@ export async function getTok() {
 
 export async function pushOn() {
   if (!pushOK()) { S.pushMsg = 'جهازك أو متصفحك مش بيدعم التنبيهات. على الآيفون ضيف التطبيق للشاشة الرئيسية الأول.'; return render(); }
+  // The prompt can be swallowed (in-app browsers, a dialog the user dismisses) and some
+  // browsers never resolve the promise at all, so the button needs a visible state and the
+  // wait needs an end. Without this the button just looked dead.
+  S.pushBusy = true; S.pushMsg = 'بنسأل المتصفح على الإذن...'; render();
   try {
-    const p = await Notification.requestPermission();
-    if (p !== 'granted') { S.pushMsg = 'التنبيهات مرفوضة من إعدادات المتصفح. اسمح بيها وجرب تاني.'; return render(); }
-    const t = await getTok(); if (!t) throw new Error('no token');
-    await setDoc(doc(S.db, 'push', S.user.uid), { tokens: arrayUnion(t), tz: 'Africa/Cairo' }, { merge: true });
-    try { localStorage.setItem('fulusi.pt', t); } catch (e) {}
-    S.pushMsg = 'اتفعلت التنبيهات على الجهاز ده ✓';
+    const p = await Promise.race([
+      Notification.requestPermission(),
+      new Promise((r) => setTimeout(() => r('timeout'), 8000)),
+    ]);
+    if (p === 'granted') {
+      const t = await getTok(); if (!t) throw new Error('no token');
+      await setDoc(doc(S.db, 'push', S.user.uid), { tokens: arrayUnion(t), tz: 'Africa/Cairo' }, { merge: true });
+      try { localStorage.setItem('fulusi.pt', t); } catch (e) {}
+      S.pushMsg = 'اتفعلت التنبيهات على الجهاز ده ✓';
+    } else if (p === 'denied') {
+      S.pushMsg = 'المتصفح رفض الإذن. تقدر تسمح بيه من إعدادات الموقع (القفل جنب العنوان) وبعدها اعمل تحديث للصفحة.';
+    } else if (p === 'timeout') {
+      S.pushMsg = 'المتصفح مكتبش على طلب الإذن. جرّب تاني، أو اسمح بالإشعارات من إعدادات الموقع.';
+    } else {
+      S.pushMsg = 'المتصفح ما فتحش نافذة الإذن. جرّب تاني، أو اسمح بالإشعارات من إعدادات الموقع.';
+    }
   } catch (e) { S.pushMsg = 'معرفتش أفعّل التنبيهات: ' + (e.code || e.message || ''); }
+  S.pushBusy = false;
   render();
 }
 
