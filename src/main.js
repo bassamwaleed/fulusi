@@ -1,7 +1,7 @@
 // Boot: redirect legacy github.io visits, randomise the boot line, load the app
 // bundle, and show a retry card if it stalls. Moved out of index.html so the
 // CSP can drop 'unsafe-inline' later (task 7).
-const LINES = ["فلوسك في أمان، لحظة ونرتّبها لك 💚", "كل جنيه بيتحسب.. ثواني ونبدأ", "بنجهّز محفظتك، ثواني وتبقى جاهزة", "خطوة صغيرة النهارده، راحة بالك بكرة"];
+const LINES = ["بنجهّز محفظتك، لحظة واحدة 💚", "كل جنيه بيتحسب.. ثواني ونبدأ", "بنجهّز محفظتك، ثواني وتبقى جاهزة", "خطوة صغيرة النهارده، راحة بالك بكرة"];
 const bl = document.getElementById('bl');
 if (bl) bl.textContent = LINES[Math.floor(Math.random() * LINES.length)];
 
