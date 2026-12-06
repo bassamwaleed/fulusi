@@ -47,13 +47,17 @@ service cloud.firestore {
     }
     match /users/{uid} {
       allow read: if request.auth != null && request.auth.uid == uid && notBanned(uid);
-      allow create: if request.auth != null && request.auth.uid == uid && notBanned(uid);
+      allow create: if request.auth != null && request.auth.uid == uid && notBanned(uid)
+        // a brand-new account cannot be born with an entitlement or with more entries than the cap
+        && !request.resource.data.keys().hasAny(['adF'])
+        && request.resource.data.get('lt', 0) == 0
+        && (cfgGet('sub', false) != true
+          || request.resource.data.get('e', []).size() <= cfgGet('freeMaxTx', 300));
       allow update: if request.auth != null && request.auth.uid == uid && notBanned(uid)
         && request.resource.data.get('emig', 0) >= resource.data.get('emig', 0)
-        // entitlement fields are never client-writable; lt may only change once an admin approved the request
-        && (request.resource.data.get('adF', {'k': '', 'u': 0}) == resource.data.get('adF', {'k': '', 'u': 0}) || isAdmin())
-        && (request.resource.data.get('lt', 0) == resource.data.get('lt', 0)
-          // an admin approved the request, or the client is redeeming a real unused code in the same write
+        // entitlement fields are never client-writable; lt only via an approved request or a redeemed code
+        && (!request.resource.data.keys().hasAny(['adF']) || request.resource.data.adF == resource.data.get('adF', {'k': '', 'u': 0}) || isAdmin())
+        && (!request.resource.data.keys().hasAny(['lt']) || request.resource.data.lt == resource.data.get('lt', 0)
           || (exists(/databases/$(database)/documents/lifereq/$(uid))
             && get(/databases/$(database)/documents/lifereq/$(uid)).data.status == 'approved')
           || (request.resource.data.get('ltc', '') is string
@@ -61,9 +65,10 @@ service cloud.firestore {
             && exists(/databases/$(database)/documents/lifecodes/$(request.resource.data.ltc))
             && get(/databases/$(database)/documents/lifecodes/$(request.resource.data.ltc)).data.get('usedUid', '') == uid)
           || isAdmin())
-        // the free plan is capped on the entries actually stored, not on a counter the client reports
+        // the free plan is capped only when the entries array actually changes
         && (cfgGet('sub', false) != true
           || hasFeat(uid, 'unlimited')
+          || request.resource.data.get('e', []) == resource.data.get('e', [])
           || request.resource.data.get('e', []).size() <= cfgGet('freeMaxTx', 300));
       allow delete: if request.auth != null && (request.auth.uid == uid || isAdmin());
       match /entries/{eid} {
