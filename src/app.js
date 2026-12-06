@@ -100,7 +100,7 @@ onAuthStateChanged(auth, (u) => {
   stopEnts(); S.emig = false; S.migBusy = false;
   S.user = u; S.loaded = false;
   if (!u) { stopSubs(); S.store = S.mainStore = EMPTY(); S.wl = { n: 'محفظتي', x: [] }; S.aw = 'main'; S.srvRev = 0; S.srvSeen = false; S.guest = false; S.loaded = true; return render(); }
-  S.guest = false; S.authWanted = false; try { localStorage.setItem('fls.tour', '1'); } catch (e) {} { const t = document.getElementById('tour'); if (t) t.remove(); }
+  S.guest = false; S.authWanted = false; { const t = document.getElementById('tour'); if (t) t.remove(); }
   startSubs(u);
   try { const c = localStorage.getItem(lsKey(u.uid)); if (c) { loadRoot(JSON.parse(c), true); S.loaded = true; } startPresence(u); writeStats(u); } catch (e) {}
   render();
