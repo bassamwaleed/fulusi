@@ -52,6 +52,14 @@ const cap2 = db('capped2');
 await t('first stats create for a user who already has entries', 'allow', () => setDoc(doc(cap2, 'stats/capped2'), { e: 0, m: 0, d: 0, last: now }));
 await t('free user below the cap adds an entry', 'allow', () => updateDoc(doc(cap2, 'users/capped2'), { e: [1, 2, 3] }));
 await t('free user one over the cap is refused', 'deny', () => updateDoc(doc(cap2, 'users/capped2'), { e: [1, 2, 3, 4] }));
+
+// --- the same cap on the old path: an account that keeps its entries inside users/{uid}.e
+await env.withSecurityRulesDisabled(async (ctx) => { await setDoc(doc(ctx.firestore(), 'config/app'), { sub: true, freeMaxTx: 3, refDays: 7, refMinTx: 3 }); });
+await env.withSecurityRulesDisabled(async (ctx) => { await setDoc(doc(ctx.firestore(), 'users/unlim'), { e: [1, 2, 3], nx: 4, lt: 0, adF: { k: 'unlimited', u: Date.now() + 86400000 } }); });
+await t('a valid unlimited unlock may go past the cap on the old path', 'allow', () => updateDoc(doc(db('unlim'), 'users/unlim'), { e: [1, 2, 3, 4] }));
+await env.withSecurityRulesDisabled(async (ctx) => { await setDoc(doc(ctx.firestore(), 'users/unlim-old'), { e: [1, 2, 3], nx: 4, lt: 0, adF: { k: 'unlimited', u: Date.now() - 86400000 } }); });
+await t('an expired unlimited unlock is capped again on the old path', 'deny', () => updateDoc(doc(db('unlim-old'), 'users/unlim-old'), { e: [1, 2, 3, 4] }));
+await t('an expired unlimited unlock can still edit a non-entry field', 'allow', () => updateDoc(doc(db('unlim-old'), 'users/unlim-old'), { th: 'light' }));
 await env.withSecurityRulesDisabled(async (ctx) => { await setDoc(doc(ctx.firestore(), 'stats/newbie'), { e: 2, m: 2, d: 2, last: now }); });
 await env.withSecurityRulesDisabled(async (ctx) => { await setDoc(doc(ctx.firestore(), 'users/newbie'), { e: [], nx: 1, lt: 0 }); });
 await t('free user below the cap adds an entry', 'allow', () => addDoc(collection(u, 'users/newbie/entries'), { a: 50, m: '2026-12', d: 6, c: 'food', k: 'o' }));
