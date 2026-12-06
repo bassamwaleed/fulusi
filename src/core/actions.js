@@ -548,7 +548,10 @@ export function applyDigits() {
 }
 
 export function openSheet() { S.qsAdd = null; let lc = 'food'; try { const v = localStorage.getItem('fulusi.lc'); if (CATS.some((c) => c.v === v)) lc = v; } catch (e) {}
-  S.sh = { pick: true, kind: 'o', auto: true, cat: lc, goal: 0, date: ymd(new Date()),  amt: '', note: '', sub: 0, adding: false, nl: '', ng: '' }; drawSheet(); setTimeout(() => { const a = $('#samt'); if (a) a.focus(); }, 60); }
+  // On a brand-new wallet the picker dial sits over the empty card's own "سجّل أول حركة" button,
+  // so go straight to the expense sheet; the sheet still carries the دخل/مصروف switch.
+  // No autofocus on the amount: it opened the keyboard over the save bar before the user asked.
+  S.sh = { pick: !!S.store.e.length, kind: 'o', auto: true, cat: lc, goal: 0, date: ymd(new Date()),  amt: '', note: '', sub: 0, adding: false, nl: '', ng: '' }; drawSheet(); }
 
 export function closeSheet() { S.sh = null; drawSheet(); try { const b = $('#qsms'); if (b) { b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); } } catch (e) {} }
 

@@ -200,6 +200,17 @@ export function salaryView() {
 
 export const emptyCard = (t, d, btn) => `<div class="empty"><b>${esc(t)}</b><p>${esc(d)}</p><button class="btn" type="button" data-emp="add">${esc(btn)}</button></div>`;
 
+// A quiet ask for notifications on the home screen. It only shows while the browser still
+// says "default", so enabling (or blocking) makes it disappear on its own.
+const ntAsk = () => {
+  try {
+    if (!S.user || !S.store.e.length) return '';
+    if (typeof Notification === 'undefined' || !('serviceWorker' in navigator)) return '';
+    if (Notification.permission !== 'default') return '';
+    return '<div class="card" style="border-color:#d9b56b;background:#fdf8ec"><b style="font-size:15px">فعّل التنبيهات؟</b><p class="sub" style="font-size:13px;margin:6px 0 10px">هنفتكرك بالأقساط، ونقولك لما تقدر تشتري حاجة من قايمتك.</p><a class="btn" href="#nt" style="display:block;text-align:center;text-decoration:none">فعّل التنبيهات</a></div>';
+  } catch (e) { return ''; }
+};
+
 export function homeView() {
   const s = stats(S.THIS);
   const dim = new Date(S.now.getFullYear(), S.now.getMonth() + 1, 0).getDate(), left = dim - S.now.getDate() + 1;
@@ -216,6 +227,7 @@ export function homeView() {
   <form class="qline" id="qf" autocomplete="off"><input id="qin" type="text" placeholder="أو اكتب: صرفت 50 مواصلات" enterkeyhint="send">${SR ? `<button type="button" class="mic" id="qmic" aria-label="سجّل بصوتك">${ic('mic')}</button>` : ''}${smsOn() ? `<button type="button" class="mic" id="qsms" aria-label="الصق رسالة البنك" title="الصق رسالة البنك">${ic('clip')}</button>` : ''}<button type="submit" class="go">سجّل</button></form><p class="qhint" id="qmsg">اكتب أو اتكلم: «50 مواصلات» · أو دوس + تحت للتسجيل بالتفاصيل</p><div id="qprev"></div>
   ${!S.store.e.length ? emptyCard('أول يوم في فلوسي', 'لسه مفيش حركات في المحفظة دي. سجّل أول مصروف أو دخل في ثانية.', 'سجّل أول حركة') : (s.spent === 0 ? emptyCard('مفيش مصاريف الشهر ده', 'الدخل متسجل، بس لسه مفيش مصروف. ابدأ بأول مصروف.', 'سجّل مصروف') : '')}
   ${S.store.qk.length ? `<div class="chips qk">${S.store.qk.map((q) => `<button type="button" class="chip" data-qk="${q.i}">${ic(q.c)}<span>${esc(q.l)} · ${fmt(q.a)}</span></button>`).join('')}</div>` : ''}
+  ${ntAsk()}
   <section><p class="eyebrow">${mname(S.THIS)}</p><h2>وضعك دلوقتي</h2>
   <div class="facts"><div><span>إجمالي الدخل</span><b>${fmt(s.total)}</b></div><div><span>مصروف</span><b>${fmt(s.spent)}</b></div><div><span>ادخرته</span><b>${fmt(s.sv)}</b></div><div><span>المتبقي</span><b>${fmt(s.left)}</b></div><div><span>تصرف في اليوم (${left} يوم باقي)</span><b>${fmt(allow)}</b></div></div>
   ${roHtml(s)}

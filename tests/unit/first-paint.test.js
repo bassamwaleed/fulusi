@@ -71,10 +71,12 @@ describe('sign out lands on the sign-in screen', () => {
     expect(localStorage.getItem('fulusi.signin')).toBeNull();
   });
 
-  it('leaves a plain visit on the guest screen', () => {
+  // Account wall (manager's decision): a plain visit is no longer left on the guest screen.
+  it('leaves a plain visit on the sign-up screen, with no guest escape', () => {
     S.user = null; S.guest = true; S.authWanted = false; S.authErr = '';
     render();
-    expect(app().querySelector('#em')).toBeNull();
-    expect(app().querySelector('#qf')).not.toBeNull();
+    expect(app().querySelector('#em')).not.toBeNull();
+    expect(app().querySelector('#qf')).toBeNull();
+    expect(/من غير حساب/.test(app().innerHTML)).toBe(false);
   });
 });
