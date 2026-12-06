@@ -196,16 +196,105 @@ export function msumOf(arr) {
   return o;
 }
 
-export async function writeEntryDiff() {
+// Once the split is on, entries live in users/{uid}/entries and each one is written on its own.
+// A batch was wrong here: two offline devices both pick max(local ids) + 1, so the second device's
+// batch - replayed from Firestore's cache when the connection returns - overwrote the first
+// device's entry, and a synced entry simply disappeared (250 + A's 150 became 250 + B's 75).
+// Every op now runs as a transaction that reads the entry first: a delete happens only when the
+// server still holds the copy we last saw, and a write whose id belongs to an entry another device
+// created while we were offline gets a fresh id instead of replacing it. A transaction that cannot
+// run offline fails instead of sitting in the cache, so nothing is replayed blind on reconnect.
+// Entries changed on this device that the server has not confirmed yet. The entries snapshot
+// replaces the local list with the server's copy, so without this an entry saved while offline was
+// wiped before the flush could write it (and the badge said متزامن ✓).
+export function entPendOf() {
+  const pend = new Map();
+  for (const x of S.mainStore.e) { const id = String(x.i); if (S.entSnap.get(id) !== entSig(x)) pend.set(id, x); }
+  return pend;
+}
+
+// Put the pending entries back on top of the server list. If a server entry already uses the id
+// (another device picked the same one), ours moves to a fresh id instead of replacing it.
+export function entApplyPend(serverE) {
+  const pend = S.entPend || new Map();
+  if (!pend.size) return serverE;
+  const srv = new Map(serverE.map((x) => [String(x.i), x]));
+  const out = serverE.slice();
+  let max = Math.max(0, ...serverE.map((x) => +x.i || 0), ...[...pend.keys()].map((k) => +k || 0));
+  for (const [id, x] of [...pend]) {
+    const s = srv.get(id);
+    if (!s) { out.push(x); continue; }
+    if (entSig(s) === entSig(x)) { pend.delete(id); continue; }
+    const next = ++max;
+    const moved = { ...x, i: next };
+    const k = S.mainStore.e.findIndex((y) => String(y.i) === id && entSig(y) === entSig(x));
+    if (k >= 0) S.mainStore.e[k] = moved;
+    pend.delete(id); pend.set(String(next), moved);
+    out.push(moved);
+  }
+  return out.sort((a, b) => a.i - b.i);
+}
+
+// One entry write at a time: the reconnect fires both the online listener and the snapshot timer,
+// and two overlapping diffs read the store at different moments and re-write the same id.
+let entChain = Promise.resolve();
+export function writeEntryDiff() {
+  const run = entChain.then(() => writeEntryDiffNow(), () => writeEntryDiffNow());
+  entChain = run.catch(() => {});
+  return run;
+}
+async function writeEntryDiffNow() {
   const cur = new Map(S.mainStore.e.map((x) => [String(x.i), x])), ops = [];
   for (const [id, x] of cur) if (S.entSnap.get(id) !== entSig(x)) ops.push(['s', id, x]);
   for (const id of S.entSnap.keys()) if (!cur.has(id)) ops.push(['d', id]);
-  for (let k = 0; k < ops.length; k += 400) {
-    const b = writeBatch(S.db);
-    ops.slice(k, k + 400).forEach((o) => { const r = doc(S.db, 'users', S.user.uid, 'entries', o[1]); if (o[0] === 's') b.set(r, o[2]); else b.delete(r); });
-    await b.commit();
+  const used = new Set([...S.entSnap.keys(), ...S.mainStore.e.map((x) => String(x.i))]);
+  const renumbered = [];
+  S.entPend = new Map(ops.filter((o) => o[0] === 's').map((o) => [String(o[1]), o[2]]));
+  if (S.entPend.size) S.offPending = true;
+  for (const [op, id, x] of ops) {
+    let newId = 0;
+    await runTransaction(S.db, async (tx) => {
+      const ref = doc(S.db, 'users', S.user.uid, 'entries', String(id));
+      const sn = await tx.get(ref);
+      const srvSig = sn.exists() ? entSig(sn.data()) : null;
+      const known = S.entSnap.get(String(id));
+      if (op === 'd') {
+        // delete only what we last saw: an entry another device edited meanwhile stays
+        if (srvSig === null || srvSig === known) tx.delete(ref);
+        return;
+      }
+      if (srvSig !== null && srvSig !== known && srvSig !== entSig(x)) {
+        // this id belongs to an entry another device created while we were offline
+        let next = Math.max(0, ...[...used].map((k) => +k || 0)) + 1;
+        for (let k = 0; k < 8; k++) {
+          const r2 = doc(S.db, 'users', S.user.uid, 'entries', String(next));
+          const s2 = await tx.get(r2);
+          if (!s2.exists()) break;
+          next++;
+        }
+        newId = next;
+        tx.set(doc(S.db, 'users', S.user.uid, 'entries', String(next)), { ...x, i: next });
+        return;
+      }
+      if (srvSig !== entSig(x)) tx.set(ref, x);
+    });
+    if (newId) {
+      renumbered.push({ from: +id, to: newId });
+      used.add(String(newId));
+      const k2 = S.mainStore.e.findIndex((y) => String(y.i) === String(id));
+      if (k2 >= 0) S.mainStore.e[k2] = { ...S.mainStore.e[k2], i: newId };
+      if (S.aw === 'main') S.store = S.mainStore;
+      S.mainStore.nx = Math.max(S.mainStore.nx || 1, newId + 1);
+      S.entSnap.set(String(newId), entSig({ ...x, i: newId }));
+      S.entPend.delete(String(id));
+      cacheLocal();
+      continue;
+    }
+    if (op === 's') { S.entSnap.set(String(id), entSig(x)); S.entPend.delete(String(id)); }
+    else { S.entSnap.delete(String(id)); S.entPend.delete(String(id)); }
   }
-  ops.forEach((o) => { if (o[0] === 's') S.entSnap.set(o[1], entSig(o[2])); else S.entSnap.delete(o[1]); });
+  if (!S.entPend.size) S.offPending = false;
+  return renumbered;
 }
 
 export function startEnts() {
@@ -215,7 +304,7 @@ export function startEnts() {
     const was = S.entsReady;
     S.ents = sn.docs.map((d) => d.data()); S.entSnap = new Map(sn.docs.map((d) => [d.id, entSig(d.data())]));
     S.entsReady = !sn.metadata.fromCache || sn.size > 0;
-    const e2 = cleanE(S.ents).sort((a, b) => a.i - b.i);
+    const e2 = entApplyPend(cleanE(S.ents).sort((a, b) => a.i - b.i));
     S.mainStore = { ...S.mainStore, e: e2, nx: Math.max(S.mainStore.nx || 1, e2.reduce((m, x) => Math.max(m, x.i), 0) + 1) };
     if (S.aw === 'main') S.store = S.mainStore;
     importLate();
