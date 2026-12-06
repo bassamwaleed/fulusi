@@ -546,7 +546,6 @@ export async function requestLife() {
   try {
     await setDoc(doc(S.db, 'lifereq', S.user.uid), { uid: S.user.uid, email: em, at: Date.now(), status: 'pending' });
     S.lifeReq = { uid: S.user.uid, email: em, at: Date.now(), status: 'pending' };
-    S.lifeMsg = '';
     toast('اتبعث طلبك ✓');
     render();
   } catch (e) { msg('مقدرناش نبعت الطلب. جرب تاني.'); }
@@ -566,41 +565,9 @@ export function lifeView() {
     : `${rej ? `<div class="card" style="border-color:#e0a0a0;background:#fdf1f1"><b style="font-size:14px">الطلب اترفض</b><div class="sub" style="font-size:13px">تقدر تبعت طلب تاني لو حابب.</div></div>` : ''}<div class="card"><b style="font-size:14px">اطلب تفعيل مدى الحياة</b><div class="sub" style="font-size:13px;margin:2px 0 8px">ابعت طلبك وهنفعّلهولك على حسابك.</div><label for="lremail">إيميل حسابك</label><input id="lremail" type="email" dir="ltr" value="${esc((S.user && S.user.email) || '')}"${S.user ? '' : ' disabled'}><div class="srow2" style="margin-top:8px"><button class="btn" id="lrsend" type="button" style="width:100%;min-height:48px">اطلب تفعيل مدى الحياة</button></div><p class="sub bad" id="lrmsg" style="min-height:18px">${esc(S.lifeReqMsg)}</p></div>`;
   shell(`<section style="text-align:center;margin-top:6px"><div style="width:64px;height:64px;border-radius:20px;background:#2a6f5c;color:#fff;display:flex;align-items:center;justify-content:center;font-size:34px;margin:0 auto 6px">✓</div><h2 style="margin:6px 0">فعّل اشتراكك مدى الحياة مجانًا</h2><p class="sub">كل مميزات فلوسي Pro مفتوحة على حسابك — من غير إعلانات ومن غير حدود، وبدون أي دفع.</p></section>
   ${on ? `<div class="card" style="border-color:#7bbf9a;background:#f2faf5"><div class="row"><div style="font-size:24px;color:#2a6f5c">✓</div><div style="flex:1"><b style="font-size:14px">اشتراكك مفعّل مدى الحياة</b><div class="sub" style="font-size:13px">كل المميزات مفتوحة على حسابك دلوقتي.</div></div></div><a class="btn" href="#home" style="display:block;text-align:center;text-decoration:none;margin-top:10px">يلا نبدأ</a></div>` : reqCard}
-  <div class="card"><b style="font-size:14px">معاك كود اشتراك؟</b><div class="sub" style="font-size:13px;margin:2px 0 8px">اكتب الكود واتفعّل على طول.</div><input id="ltcode" type="text" placeholder="اكتب الكود" autocomplete="off" dir="ltr" style="text-transform:uppercase"><div class="srow2" style="margin-top:8px"><button class="btn sec" id="ltuse" type="button">تفعيل بالكود</button></div><p class="sub bad" id="ltmsg" style="min-height:18px">${esc(S.lifeMsg)}</p></div>
   <a class="btn ghost" href="#home" style="display:block;text-align:center;text-decoration:none;margin-top:10px">مش دلوقتي</a>`);
   const g = $('#lrsend'); if (g) g.onclick = () => requestLife();
   const u = $('#ltup'); if (u) u.onclick = () => { S.authMode = 'up'; S.authWanted = true; render(); };
-  const b = $('#ltuse'); if (b) b.onclick = () => lifeActivate(($('#ltcode') || {}).value || '');
-}
-
-export async function lifeActivate(code) {
-  const msg = (t) => { S.lifeMsg = t; const m = $('#ltmsg'); if (m) m.textContent = t; };
-  if (!S.user) { toast('اعمل حساب الأول عشان التفعيل يتحفظ.'); return; }
-  if (lifeOn()) { toast('اشتراكك مفعّل بالفعل ✓'); location.hash = '#settings'; return; }
-  const c = String(code || '').trim().toUpperCase();
-  if (!c) { msg('اكتب الكود الأول'); return; }
-  let extra = {};
-  if (c) {
-    const list = String((S.cfg && S.cfg.ltc) || '').split(',').map((x) => x.trim().toUpperCase()).filter(Boolean);
-    if (list.includes(c)) { extra = { ltc: c }; }
-    else {
-      msg('بنتأكد من الكود...');
-      let cd = null;
-      try { const sn = await getDoc(doc(S.db, 'lifecodes', c)); cd = sn.exists() ? sn.data() : null; } catch (e) { cd = null; }
-      if (!cd) { msg('الكود مش صح. اتأكد منه وجرب تاني.'); return; }
-      if (cd.usedUid) { msg('الكود ده اتستخدم قبل كده.'); return; }
-      try { await updateDoc(doc(S.db, 'lifecodes', c), { usedUid: S.user.uid, usedEmail: S.user.email || '', usedAt: Date.now() }); }
-      catch (e) { msg('مقدرناش نستخدم الكود. جرب تاني.'); return; }
-      extra = { ltc: c };
-    }
-  }
-  const next = { ...S.mainStore, lt: Date.now(), ltSeen: 1, ...extra };
-  S.mainStore = next; if (S.aw === 'main') S.store = next;
-  commit(['main']).then((ok) => {
-    if (ok === false) { msg('مقدرناش نفعّل دلوقتي. اتأكد من النت وجرب تاني.'); return; }
-    S.lifeMsg = ''; S.lifeReqMsg = ''; toast('اتفعّل اشتراكك مدى الحياة ✓');
-    location.hash = '#settings';
-  }).catch(() => msg('مقدرش يفعّل دلوقتي. جرب تاني.'));
 }
 
 export function startPresence(u) {

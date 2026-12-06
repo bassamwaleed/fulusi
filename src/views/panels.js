@@ -224,14 +224,13 @@ export function lifeSecHtml() {
   const lifeRows = (S.admX.life || []).slice().sort((a, b) => tms(b.at) - tms(a.at));
   const lifeQ = S.admLQ.trim().toLowerCase();
   const lifeShown = lifeQ ? lifeRows.filter((x) => String(x.email || '').toLowerCase().includes(lifeQ)) : lifeRows;
-  const codeRows = (S.admX.codes || []).slice().sort((a, b) => tms(b.at) - tms(a.at));
   return `<section><p class="eyebrow">الإدارة</p><h2>مدى الحياة</h2>
-  <div class="adm-st"><div><b>${lifeRows.length}</b><small>حساب مفعّل</small></div><div><b>${lifeRows.filter((x) => x.by === 'code').length}</b><small>اتفعّل بكود</small></div><div><b>${codeRows.filter((x) => !x.usedUid).length}</b><small>كود متاح</small></div></div>
+  <div class="adm-st"><div><b>${lifeRows.length}</b><small>حساب مفعّل</small></div><div><b>${lifeRows.filter((x) => x.by === 'code').length}</b><small>اتفعّل بكود</small></div></div>
   <label for="lq">دور بالإيميل</label><input id="lq" type="text" dir="ltr" placeholder="name@example.com" value="${esc(S.admLQ)}">
   <p class="sub" id="lmsg" style="min-height:18px">${esc(S.admMsg)}</p>
   <section><p class="eyebrow">الحسابات المفعّلة</p>${lifeShown.map((x) => `<div class="adm-u"><div><b dir="ltr">${esc(x.email || x.id.slice(0, 8))}</b><small>اتفعّل ${dfmt(x.at)} · ${x.by === 'code' ? 'بالكود' : x.by === 'admin' ? 'تفعيل يدوي من الأدمن' : 'بالزر'}${x.code ? ' · كود ' + esc(x.code) : ''}</small></div><div class="adm-a"><button type="button" data-lf="off" data-uid="${x.id}">إلغاء التفعيل</button></div></div>`).join('') || '<p class="sub">مفيش حسابات مفعّلة لسه.</p>'}</section>
   <section><p class="eyebrow">تفعيل يدوي</p><label for="lmn">إيميل الحساب</label><input id="lmn" type="text" dir="ltr" placeholder="name@example.com"><div class="srow2" style="margin-top:8px"><button class="btn" id="lmg" type="button">فعّله مدى الحياة</button></div></section>
-  <section><p class="eyebrow">أكواد الاشتراك</p><label for="lc">كود جديد</label><input id="lc" type="text" dir="ltr" placeholder="FULUSI-LIFE-01" style="text-transform:uppercase"><div class="srow2" style="margin-top:8px"><button class="btn sec" id="lcadd" type="button">ضيف الكود</button></div>${codeRows.map((x) => `<div class="adm-u"><div><b dir="ltr">${esc(x.id)}</b><small>${x.usedUid ? 'استخدمه ' + esc(x.usedEmail || '') + ' · ' + dfmt(x.usedAt) : 'متاح'}</small></div><div class="adm-a"><button type="button" data-lf="delcode" data-code="${esc(x.id)}">حذف</button></div></div>`).join('') || '<p class="sub">مفيش أكواد لسه.</p>'}</section></section>`;
+</section>`;
 }
 
 export function bindLifeAdmin() {
@@ -239,9 +238,8 @@ export function bindLifeAdmin() {
   const $q = (id) => document.querySelector(id);
   const lfRefresh = async () => {
     try {
-      const [a, b] = await Promise.all([getDocs(collection(S.db, 'life')), getDocs(collection(S.db, 'lifecodes'))]);
+      const a = await getDocs(collection(S.db, 'life'));
       S.admX.life = a.docs.map((x) => ({ id: x.id, ...x.data() }));
-      S.admX.codes = b.docs.map((x) => ({ id: x.id, ...x.data() }));
     } catch (e) {}
     render();
   };
@@ -259,12 +257,6 @@ export function bindLifeAdmin() {
       await lfRefresh();
     }, 'اتفعّل مدى الحياة ✓');
   };
-  const lcadd = $q('#lcadd'); if (lcadd) lcadd.onclick = () => {
-    const c0 = ($q('#lc').value || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 30);
-    if (c0.length < 4) { S.admMsg = 'الكود لازم 4 حروف أو أرقام على الأقل.'; return render(); }
-    if ((S.admX.codes || []).some((x) => x.id === c0)) { S.admMsg = 'الكود ده موجود بالفعل.'; return render(); }
-    admDo(async () => { await setDoc(doc(S.db, 'lifecodes', c0), { c: c0, at: Date.now(), by: S.user.uid }); admLog('إضافة كود مدى الحياة', c0); await lfRefresh(); }, 'اتضاف الكود ✓');
-  };
   document.querySelectorAll('[data-lf]').forEach((b) => b.onclick = () => {
     const act = b.dataset.lf;
     if (act === 'off') {
@@ -276,9 +268,6 @@ export function bindLifeAdmin() {
         admLog('إلغاء تفعيل مدى الحياة', x.email || x.id.slice(0, 8));
         await lfRefresh();
       }, 'اتلغى التفعيل ✓');
-    } else if (act === 'delcode') {
-      if (!confirm('تحذف الكود ' + b.dataset.code + '؟')) return;
-      admDo(async () => { await deleteDoc(doc(S.db, 'lifecodes', b.dataset.code)); admLog('حذف كود مدى الحياة', b.dataset.code); await lfRefresh(); }, 'اتمسح الكود ✓');
     }
   });
 }
