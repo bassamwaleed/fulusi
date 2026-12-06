@@ -64,7 +64,6 @@ S.admMsg = '';
 S.pvAs = '';
 
 S.lifeShown = false;
-S.lifeMsg = '';
 S.lifeReqMsg = '';
 
 S.lifeReq = null;
