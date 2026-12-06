@@ -80,6 +80,14 @@ export const splitOn = () => splitTest || !!(S.cfg && S.cfg.split === true);
 
 export const entSig = (x) => JSON.stringify(Object.keys(x).sort().map((k) => [k, x[k]]));
 
+// Signature of everything in users/{uid} except the entries and the fields that change on every write,
+// so a commit can tell that another device changed a non-entry field in the meantime.
+export const rootSig = (o) => {
+  const c = { ...(o || {}) };
+  delete c.e; delete c.updatedAt; delete c.emax; delete c.msum; delete c['msum.main'];
+  return JSON.stringify(Object.keys(c).sort().map((k) => [k, c[k]]));
+};
+
 export const entCol = () => collection(S.db, 'users', S.user.uid, 'entries');
 
 // Merge the entries we hold locally into the array the server has right now.
