@@ -12,9 +12,19 @@ import path from 'node:path';
 const ROOT = path.resolve(__dirname, '../../src');
 const DOC = path.resolve(__dirname, '../../docs/innerhtml-audit.md');
 
-// 36 sites were audited on task4-innerhtml. Raising this number is a deliberate
-// act: add the new site to docs/innerhtml-audit.md and bump it in the same PR.
-const INNERHTML_BUDGET = 36;
+// 36 sites were audited on task4-innerhtml, per file. Raising a number, or
+// adding a file to this table, is a deliberate act: audit the new site in
+// docs/innerhtml-audit.md and change this table in the same PR.
+const BUDGET = {
+  'src/core/actions.js': 2,
+  'src/core/config.js': 4,
+  'src/core/entries.js': 3,
+  'src/core/render.js': 5,
+  'src/core/ui-shell.js': 18,
+  'src/main.js': 2,
+  'src/views/lists.js': 1,
+  'src/views/panels.js': 1,
+};
 
 function walk(dir, out = []) {
   for (const name of fs.readdirSync(dir)) {
@@ -28,9 +38,16 @@ function walk(dir, out = []) {
 const files = walk(ROOT).map((p) => ({ rel: path.relative(path.resolve(ROOT, '..'), p).replace(/\\/g, '/'), src: fs.readFileSync(p, 'utf8') }));
 
 describe('innerHTML audit', () => {
-  it('keeps the number of innerHTML sites within the audited budget', () => {
-    const total = files.reduce((n, f) => n + (f.src.match(/\.innerHTML\b/g) || []).length, 0);
-    expect(total, `innerHTML sites: ${total}. New one? Add it to docs/innerhtml-audit.md and raise INNERHTML_BUDGET.`).toBeLessThanOrEqual(INNERHTML_BUDGET);
+  it('keeps every file inside its own innerHTML budget', () => {
+    const counts = files.map((f) => [f.rel, (f.src.match(/\.innerHTML\b/g) || []).length]).filter(([, n]) => n > 0);
+    for (const [rel, n] of counts) {
+      expect(BUDGET[rel], `${rel} uses innerHTML (${n}) but is not in the budget table. Audit it and add it.`).toBeTypeOf('number');
+      expect(n, `${rel}: ${n} innerHTML sites, budget ${BUDGET[rel]}. New one? Audit it in docs/innerhtml-audit.md and raise the budget.`).toBeLessThanOrEqual(BUDGET[rel]);
+    }
+    for (const rel of Object.keys(BUDGET)) {
+      const f = counts.find(([r]) => r === rel);
+      expect(f, `${rel} is in the budget table but no longer uses innerHTML. Drop it from the table.`).toBeTruthy();
+    }
   });
 
   it('has every file that uses innerHTML listed in the audit doc', () => {
@@ -55,10 +72,12 @@ describe('innerHTML audit', () => {
     }
   });
 
-  it('puts no unescaped value in href or src attributes', () => {
+  it('puts no unescaped value in href or src attributes, single or double quoted', () => {
     for (const f of files) {
-      const bad = f.src.match(/(?<![\w-])(?:href|src)="\$\{(?!esc\()/g);
-      expect(bad, `${f.rel} interpolates a value into href/src without esc()`).toBeNull();
+      const dq = f.src.match(/(?<![\w-])(?:href|src)="\$\{(?!esc\()/g);
+      const sq = f.src.match(/(?<![\w-])(?:href|src)='\$\{(?!esc\()/g);
+      expect(dq, `${f.rel} interpolates a value into a double-quoted href/src without esc()`).toBeNull();
+      expect(sq, `${f.rel} interpolates a value into a single-quoted href/src without esc()`).toBeNull();
     }
   });
 });
