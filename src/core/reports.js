@@ -3,7 +3,7 @@ import { S } from '../state.js';
 import { isShV, debtRem, dcatL, debtPaid, nextLine, histHtml, dcPick, DTYPES, shBox, TODAY, catOk, dcats, DLEG, gmAddForm, dformFields, gmCards, inSharesHtml, bindGm, bindShare, loadInShares, loadOwnShareData, shItem, shMakeCode, payLink, dparse, dFormSnap, dFormRestore, dplan, autoEnd, dlab, ymd, emptyCard, isGmE, roHtml } from './entries.js';
 import { $, subOn, pfOn, featOk, openPro, clean, curName, awKey, refreshClock, acc, catLabel, CATS, subList, rowIc, hlQ, rowT, subOf, incSrc, PRESETS, teaserHtml, watchAd, auth, stopSubs, stopEnts } from './config.js';
 import { ic, dfld, srcPick, defSrc, save, toast, srcWarn, qsCreate, dpld, nid, stats, reservedNow, drawSheet, ensureSrcInit, srcBal, fmtS, FTYPE, srcTotal, applyRecurring, commit, budgetRows, goalSaved, goalNote } from './actions.js';
-import { esc, fmt, num, digits, mkey, mname } from '../lib/format.js';
+import { esc, fmt, num, digits, mkey, mname, bigAmt, BIG_MSG } from '../lib/format.js';
 import { XH, FXH, render } from './render.js';
 import { shell, chipsHtml, guessCat, monthPicker, bindMonth, shareWeek } from './ui-shell.js';
 import { DCSS } from '../lib/sheet-css.js';
@@ -63,7 +63,7 @@ export function logView(pre = '') {
   document.querySelectorAll('[data-ed]').forEach((b) => b.onclick = () => { S.edId = +b.dataset.ed; S.edErr = ''; S.delId = null; S.rowOpen = null; render(); });
   if ($('#edcx')) $('#edcx').onclick = () => { S.edId = null; render(); };
   if ($('#edsv')) $('#edsv').onclick = () => {
-    const a = num($('#eda').value), dv = $('#edm').value; if (!a) { S.edErr = 'اكتب مبلغ صحيح.'; return render(); } if (!dparse(dv)) { S.edErr = 'اكتب تاريخ صحيح.'; return render(); } const d = +dv.slice(8, 10), m2 = dv.slice(0, 7);
+    if (bigAmt($('#eda').value)) { S.edErr = BIG_MSG; return render(); } const a = num($('#eda').value), dv = $('#edm').value; if (!a) { S.edErr = 'اكتب مبلغ صحيح.'; return render(); } if (!dparse(dv)) { S.edErr = 'اكتب تاريخ صحيح.'; return render(); } const d = +dv.slice(8, 10), m2 = dv.slice(0, 7);
     const id = S.edId, n = $('#edn').value.trim().slice(0, 30), c = $('#edc') ? $('#edc').value : ($('#edic') ? $('#edic').value : null); S.edId = null;
     const gsel = $('#edg') ? +$('#edg').value : null;
     if (m2 !== S.viewMonth) toast('اتنقلت لشهر ' + mname(m2)); save({ ...S.store, e: S.store.e.map((x) => { if (x.i !== id) return x; const y = isGmE(x) ? { ...x, a, d, m: m2, c: c || x.c } : { ...x, a, d, m: m2, n, c: c || x.c }; if (isGmE(x)) { if (n) y.nt = n; else delete y.nt; } if (gsel !== null) { if (gsel) y.g = gsel; else delete y.g; } const sv = $('#eds') ? +$('#eds').value : x.s; if (y.c !== x.c || !sv) delete y.s; else y.s = sv; return y; }) });

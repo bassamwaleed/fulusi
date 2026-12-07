@@ -3,7 +3,7 @@ import { S, EMPTY } from '../state.js';
 import { isShV, debtRem, dcatL, debtPaid, nextLine, histHtml, dcPick, DTYPES, shBox, TODAY, catOk, dcats, DLEG, gmAddForm, dformFields, gmCards, inSharesHtml, bindGm, bindShare, loadInShares, loadOwnShareData, shItem, shMakeCode, payLink, dparse, dFormSnap, dFormRestore, dplan, autoEnd, dlab, ymd, emptyCard, isGmE, roHtml } from '../core/entries.js';
 import { $, subOn, pfOn, featOk, openPro, clean, curName, awKey, refreshClock, acc, catLabel, CATS, subList, rowIc, hlQ, rowT, subOf, PRESETS, teaserHtml, watchAd, auth, stopSubs, stopEnts } from '../core/config.js';
 import { ic, dfld, srcPick, defSrc, save, toast, srcWarn, qsCreate, dpld, nid, stats, reservedNow, drawSheet, ensureSrcInit, srcBal, fmtS, FTYPE, srcTotal, applyRecurring, commit, budgetRows, goalSaved, goalNote } from '../core/actions.js';
-import { esc, fmt, num, digits, mkey, mname } from '../lib/format.js';
+import { esc, fmt, num, digits, mkey, mname, bigAmt, roundNote, BIG_MSG } from '../lib/format.js';
 import { XH, FXH, render } from '../core/render.js';
 import { shell, chipsHtml, guessCat, monthPicker, bindMonth, shareWeek } from '../core/ui-shell.js';
 import { DCSS } from '../lib/sheet-css.js';
@@ -89,7 +89,7 @@ export function debtsView() {
   });
   document.querySelectorAll('[data-hsave]').forEach((b) => b.onclick = async () => {
     const [di, k] = b.dataset.hsave.split('_').map(Number), x = S.store.db.find((y) => y.i === di); if (!x || !x.py[k]) return;
-    const a = num($('#hea').value); let dt = $('#hed').value; if (!a) { $('#hmsg').textContent = 'اكتب مبلغ صحيح.'; return; } if (!dparse(dt) || dt > TODAY) { $('#hmsg').textContent = 'اختار تاريخ لحد النهارده.'; return; }
+    if (bigAmt($('#hea').value)) { $('#hmsg').textContent = BIG_MSG; return; } const a = num($('#hea').value); let dt = $('#hed').value; if (!a) { $('#hmsg').textContent = 'اكتب مبلغ صحيح.'; return; } if (!dparse(dt) || dt > TODAY) { $('#hmsg').textContent = 'اختار تاريخ لحد النهارده.'; return; }
     const others = x.py.reduce((t, p, j) => j === k ? t : t + p.a, 0); if (others + a > x.t) { $('#hmsg').textContent = 'المجموع هيعدّي إجمالي الدين (' + fmt(x.t) + '). أقصى مبلغ ' + fmt(x.t - others) + '.'; return; }
     const old = x.py[k], lk = payLink(x, old), np = { ...old, m: dt.slice(0, 7), d: parseInt(dt.slice(8), 10), a }; if (lk) np.e = lk.i;
     const db = S.store.db.map((y) => y.i === di ? { ...y, py: y.py.map((p, j) => j === k ? np : p) } : y), e = lk ? S.store.e.map((en) => en.i === lk.i ? { ...en, a, m: np.m, d: np.d } : en) : S.store.e;
@@ -110,7 +110,8 @@ export function debtsView() {
   const go = $('#pgo'); if (go) go.onclick = async () => {
     if (S.payBusy) return;
     const x = S.store.db.find((y) => y.i === S.payOpen); if (!x) return;
-    const rem0 = debtRem(x), a = num($('#pa').value);
+    if (bigAmt($('#pa').value)) { S.payErr = BIG_MSG; render(); return; }
+    const rem0 = debtRem(x), a = num($('#pa').value); const rn = roundNote($('#pa').value);
     pkeep();
     if (!(a > 0)) { S.payErr = 'اكتب مبلغ الدفعة الأول.'; render(); return; }
     if (a > rem0) { S.payErr = 'المبلغ أكبر من الباقي (' + fmt(rem0) + '). أقصى مبلغ تقدر تسجله ' + fmt(rem0) + '.'; render(); return; }
@@ -133,7 +134,7 @@ export function debtsView() {
     if (ok === false) { S.payErr = 'الدفعة ما اتسجلتش. اتأكد من النت وجرّب تاني.'; render(); return; }
     const offline = !!S.offPending;
     S.payOpen = null; S.payKeep = null; S.qsAdd = null; S.payErr = '';
-    toast(offline ? 'الدفعة اتسجلت على جهازك — هتتزامن لما النت يرجع' : 'اتسجلت الدفعة ✓'); render();
+    toast(offline ? 'الدفعة اتسجلت على جهازك — هتتزامن لما النت يرجع' : 'اتسجلت الدفعة ✓' + rn); render();
   };
   document.querySelectorAll('[data-chips="dty"] [data-v]').forEach((b) => b.onclick = () => { const o = dFormSnap(); Object.keys(o).forEach((k) => { S.dKeep[k] = o[k]; }); S.dty = b.dataset.v; render(); dFormRestore(o); });
   ['dp', 'dt', 'dm', 'dd', 'dsd', 'ded', 'dn', 'dld'].forEach((id) => { const el = $('#' + id); if (el) el.addEventListener('input', () => { S.dKeep[id] = el.value; }); });
@@ -161,10 +162,12 @@ export function debtsView() {
   const dpast = $('#dpast'); dpast.onclick = () => dpast.classList.toggle('on');
   $('#dadd').onclick = () => {
     if (subOn() && pfOn('debts') && !featOk('debts') && S.store.db.length >= Math.max(1, +S.cfg.dfree || 5)) { toast('وصلت لحد الديون في النسخة المجانية (' + Math.max(1, +S.cfg.dfree || 5) + ') — افتحها بإعلان أو اشترك'); openPro(); return; }
+    if (bigAmt($('#dt').value) || bigAmt($('#dm').value)) { $('#dmsg').textContent = BIG_MSG; return; }
+    const rn = roundNote($('#dt').value);
     const p = $('#dp').value.trim().slice(0, 30), t = num($('#dt').value), mo0 = num($('#dm').value), ddv = $('#dd').value.trim(), sd = $('#dsd').value; let ed = $('#ded').value;
     let dd = ddv ? parseInt(digits(ddv), 10) : 0;
     if (S.dty && (!p || !t)) { $('#dmsg').textContent = 'اكتب الاسم والمبلغ الكلي.'; return; }
-    if (S.dty) { const ldv = S.dty === 'lump' && $('#dld') ? $('#dld').value : ''; S.dmsg = ''; S.dAddOpen = false; toast('اتضاف ✓'); const cgv = S.dcgNew; save({ ...S.store, db: [...S.store.db, { i: nid(S.store.db), w: S.dform.w, p, t, mo: 0, dd: 0, n: $('#dn').value.trim().slice(0, 40), sd: '', ed: '', ty: S.dty, ...(dparse(ldv) ? { ld: ldv } : {}), ...(cgv ? { cg: cgv } : {}), py: [], ...(shSel() ? { sh: 1 } : {}) }], ...dsrcPatch(p, t) }); S.dty = ''; S.dcgNew = ''; return; }
+    if (S.dty) { const ldv = S.dty === 'lump' && $('#dld') ? $('#dld').value : ''; S.dmsg = ''; S.dAddOpen = false; toast('اتضاف ✓' + rn); const cgv = S.dcgNew; save({ ...S.store, db: [...S.store.db, { i: nid(S.store.db), w: S.dform.w, p, t, mo: 0, dd: 0, n: $('#dn').value.trim().slice(0, 40), sd: '', ed: '', ty: S.dty, ...(dparse(ldv) ? { ld: ldv } : {}), ...(cgv ? { cg: cgv } : {}), py: [], ...(shSel() ? { sh: 1 } : {}) }], ...dsrcPatch(p, t) }); S.dty = ''; S.dcgNew = ''; return; }
     if (!p || !t) { $('#dmsg').textContent = 'اكتب الاسم والمبلغ الكلي.'; return; }
     if (ddv && !(dd >= 1 && dd <= 28)) { $('#dmsg').textContent = 'اليوم من 1 لـ 28.'; return; }
     if (sd && !ed && mo0) { const ae = autoEnd(sd, t, mo0); if (ae) ed = ae.ed; }
@@ -174,7 +177,7 @@ export function debtsView() {
     let py = [];
     if (pl && pl.el > 0 && dpast.classList.contains('on') && mo > 0) { let left = t; for (let k = 0; k < pl.el && left > 0; k++) { const d = new Date(pl.a.getFullYear(), pl.a.getMonth() + k, 1, 12); const a = Math.min(mo, left); left -= a; py.push({ m: mkey(d), d: Math.min(28, pl.a.getDate()), a }); } }
     const cgv2 = S.dcgNew;
-    S.dmsg = ''; S.dAddOpen = false; toast('اتضاف ✓'); save({ ...S.store, db: [...S.store.db, { i: nid(S.store.db), w: S.dform.w, p, t, mo: Math.min(mo, t), dd, n: $('#dn').value.trim().slice(0, 40), sd: pl ? sd : '', ed: pl ? ed : '', ...(cgv2 ? { cg: cgv2 } : {}), py, ...(shSel() ? { sh: 1 } : {}) }], ...dsrcPatch(p, t) });
+    S.dmsg = ''; S.dAddOpen = false; toast('اتضاف ✓' + rn); save({ ...S.store, db: [...S.store.db, { i: nid(S.store.db), w: S.dform.w, p, t, mo: Math.min(mo, t), dd, n: $('#dn').value.trim().slice(0, 40), sd: pl ? sd : '', ed: pl ? ed : '', ...(cgv2 ? { cg: cgv2 } : {}), py, ...(shSel() ? { sh: 1 } : {}) }], ...dsrcPatch(p, t) });
   };
   }
 }
@@ -199,7 +202,7 @@ ${S.wlOpen ? `<div class="dsb" id="wsb"></div><div class="dsheet" role="dialog">
   [$('#wsb'), $('#wno')].forEach((b) => { if (b) b.onclick = () => { S.wlOpen = false; render(); }; });
   document.querySelectorAll('[data-wgot]').forEach((b) => b.onclick = () => { const id = +b.dataset.wgot; const it = S.store.wl.find((x) => x.i === id); if (!it) return; S.sh = { kind: 'o', auto: true, cat: guessCat(it.n) || 'other', goal: 0, date: ymd(new Date()), amt: String(it.a), note: String(it.n || '').slice(0, 30), sub: 0, adding: false, nl: '', ng: '', wg: id }; drawSheet(); });
   document.querySelectorAll('[data-wdel]').forEach((b) => b.onclick = () => { const id = +b.dataset.wdel; if (S.wlDel === id) { S.wlDel = null; save({ ...S.store, wl: S.store.wl.filter((x) => x.i !== id) }); } else { S.wlDel = id; render(); } });
-  const add = $('#wadd'); if (add) add.onclick = () => { const n = $('#wn').value.trim().slice(0, 40), a = num($('#wa').value); if (!n) { $('#wmsg').textContent = 'اكتب اسم الحاجة.'; return; } if (!a) { $('#wmsg').textContent = 'اكتب سعرها.'; return; } S.wlDel = null; S.wlOpen = false; toast('اتضافت ✓'); save({ ...S.store, wl: [...S.store.wl, { i: nid(S.store.wl), n, a, d: TODAY }] }); };
+  const add = $('#wadd'); if (add) add.onclick = () => { if (bigAmt($('#wa').value)) { $('#wmsg').textContent = BIG_MSG; return; } const n = $('#wn').value.trim().slice(0, 40), a = num($('#wa').value); if (!n) { $('#wmsg').textContent = 'اكتب اسم الحاجة.'; return; } if (!a) { $('#wmsg').textContent = 'اكتب سعرها.'; return; } S.wlDel = null; S.wlOpen = false; toast('اتضافت ✓'); save({ ...S.store, wl: [...S.store.wl, { i: nid(S.store.wl), n, a, d: TODAY }] }); };
 }
 
 export function sourcesView() {
@@ -223,7 +226,7 @@ export function sourcesView() {
   document.querySelectorAll('[data-fty]').forEach((b) => b.onclick = () => { S.ftype = b.dataset.fty; document.querySelectorAll('[data-fty]').forEach((o) => o.classList.toggle('on', o === b)); });
   const ad = $('#fadd'); if (ad) ad.onclick = () => { const n = $('#fnn').value.replace(/[<>&"'`]/g, '').trim().slice(0, 20); if (!n) { S.fmsg = 'اكتب اسم المصدر.'; return render(); } if (S.store.fa.some((f) => f.n === n)) { S.fmsg = 'الاسم ده موجود.'; return render(); } const bv = parseFloat(digits($('#fnb').value)); sv({ fa: [...S.store.fa, { i: nid(S.store.fa), n, t: S.ftype, b: Number.isFinite(bv) ? bv : 0 }] }, 'اتضاف «' + n + '» ✓'); };
   ['tff', 'tft'].forEach((g) => document.querySelectorAll('[data-' + g + ']').forEach((b) => b.onclick = () => { document.querySelectorAll('[data-' + g + ']').forEach((o) => o.classList.toggle('on', o === b)); }));
-  const tg = $('#tfgo'); if (tg) tg.onclick = () => { const f = +(document.querySelector('[data-tff].on') || {}).dataset.tff, t = +(document.querySelector('[data-tft].on') || {}).dataset.tft, a = num($('#tfa').value); if (!a) { S.fmsg = 'اكتب مبلغ.'; return render(); } if (!f || !t || f === t) { S.fmsg = 'اختار مصدرين مختلفين.'; return render(); } refreshClock(); sv({ tf: [...S.store.tf, { i: nid(S.store.tf), m: S.THIS, d: S.now.getDate(), f, t, a }] }, 'اتحوّل ✓'); };
+  const tg = $('#tfgo'); if (tg) tg.onclick = () => { if (bigAmt($('#tfa').value)) { S.fmsg = BIG_MSG; return render(); } const f = +(document.querySelector('[data-tff].on') || {}).dataset.tff, t = +(document.querySelector('[data-tft].on') || {}).dataset.tft, a = num($('#tfa').value); if (!a) { S.fmsg = 'اكتب مبلغ.'; return render(); } if (!f || !t || f === t) { S.fmsg = 'اختار مصدرين مختلفين.'; return render(); } refreshClock(); sv({ tf: [...S.store.tf, { i: nid(S.store.tf), m: S.THIS, d: S.now.getDate(), f, t, a }] }, 'اتحوّل ✓'); };
   document.querySelectorAll('[data-tfdel]').forEach((b) => b.onclick = () => { const id = +b.dataset.tfdel; sv({ tf: S.store.tf.filter((x) => x.i !== id) }, 'اتمسح التحويل ✓'); });
 }
 

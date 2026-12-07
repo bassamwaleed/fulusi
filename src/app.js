@@ -1,7 +1,7 @@
 // Entry: runs the boot sequence after every module is loaded.
 import { S, EMPTY } from './state.js';
 import { initializeFirestore, persistentLocalCache, connectFirestoreEmulator, connectAuthEmulator, onAuthStateChanged, onSnapshot, doc } from './firebase.js';
-import { fb, auth, watchAd, lkGet, $, app, stopEnts, stopSubs, clean, cleanE, startSubs, lsKey, loadRoot, startPresence, writeStats, cacheLocal, keepLocalOverCache, startEnts, importLate, migrate, loadGold, rootSig, pushOK, myTok, pushOn, offLoad, offApply } from './core/config.js';
+import { fb, auth, watchAd, lkGet, $, app, stopEnts, stopSubs, clean, cleanE, startSubs, lsKey, loadRoot, startPresence, writeStats, cacheLocal, keepLocalOverCache, startEnts, importLate, migrate, loadGold, rootSig, pushOK, myTok, pushOn, offLoad, offApply, lockDue } from './core/config.js';
 import { lkShow, micKill, micSay, ADKEY, checkAdmin, logErr, warmCache, paintStatus, openSheet, ic, toast, drawSheet, applyRecurring, flushOffline } from './core/actions.js';
 import { qPrev, maybeTour, VRKEY, VRTTL, drawSheet0 } from './core/ui-shell.js';
 import { render, layerClosers, closeTop, bootRetry, armBoot, XCSS, syncLayers } from './core/render.js';
@@ -20,7 +20,10 @@ try { S.goldP = JSON.parse(localStorage.getItem('fulusi_gold') || 'null'); } cat
 
 try { localStorage.removeItem('fulusi.lkb'); } catch (e) {}
 
-document.addEventListener('visibilitychange', () => { if (document.hidden) { S.lkHid = Date.now(); return; } if (lkGet() && !S.lkOn && S.lkHid && Date.now() - S.lkHid > 30000) lkShow(); });
+// The lock asks again every time the app is opened: a cold start (lkShow below), a full reload,
+// a restore from the back/forward cache, and a return from the background after a few seconds.
+document.addEventListener('visibilitychange', () => { if (document.hidden) { S.lkHid = Date.now(); return; } if (lkGet() && !S.lkOn && lockDue(S.lkHid ? Date.now() - S.lkHid : Infinity)) lkShow(); });
+addEventListener('pageshow', (ev) => { if (ev && ev.persisted && lkGet()) { S.lkHid = 0; lkShow(); } });
 
 lkShow();
 

@@ -3,10 +3,10 @@ import { S } from '../state.js';
 import { ntSnoozeMap, ntSeen, ntGet, ntSet, ntSnooze } from './notify.js';
 import { TODAY, ymd, LOADER, LOADLINES, budgetView, salaryView, homeView } from './entries.js';
 import { fmt, esc } from '../lib/format.js';
-import { budgetRows, drawSheet, toast, applyTheme, commit, applyDigits, closeSheet } from './actions.js';
+import { budgetRows, drawSheet, toast, applyTheme, commit, applyDigits, closeSheet, lkShow } from './actions.js';
 import { wlAvail, wlMoney } from './reports.js';
-import { shell, guessCat, authView, guestImport, maybeTour, drawSheet0, welcomeView } from './ui-shell.js';
-import { $, acc, app, syncCats, refreshClock, lifeOn, proView, lifeView, pushOn, pushOK } from './config.js';
+import { shell, guessCat, authView, dropGuestData, maybeTour, drawSheet0, welcomeView } from './ui-shell.js';
+import { $, acc, app, syncCats, refreshClock, lifeOn, proView, lifeView, pushOn, pushOK, lkGet, welc, welcLocalSeen, welcOnce } from './config.js';
 export function ntAlerts() {
   const out = [], sn = ntSnoozeMap(), now = Date.now();
   const t0 = new Date(TODAY + 'T12:00:00'); t0.setHours(12, 0, 0, 0);
@@ -181,19 +181,22 @@ function armGatePaint() {
 }
 
 function renderBase() {
+  // A locked app paints nothing until the code is entered, so no number can flash on the screen
+  // between the boot and the PIN pad.
+  if (lkGet() && S.lkOn) { lkShow(); return; }
   if (gateNeeded()) return gateView();
   syncCats(); refreshClock();
   applyTheme();
   if (!S.user && !S.authWanted) { try { if (localStorage.getItem(SIGNIN_FLAG) === '1') { localStorage.removeItem(SIGNIN_FLAG); S.guest = false; S.authWanted = true; S.authMode = 'in'; S.authErr = ''; } } catch (e) {} }
   // Account wall (manager's decision): the app opens on the sign-up screen and there is no
-  // guest mode and no "كمّل من غير حساب" escape. Data a guest already has on this device is
-  // still carried into the account by guestImport() below, so nobody loses their entries.
+  // guest mode and no "كمّل من غير حساب" escape. Any trial data an older build left on this
+  // device is deleted, never merged into the account, so a new account starts empty.
   if (!S.user) { S.sh = null; drawSheet(); authView(); setTimeout(maybeTour, 0); return; }
-  guestImport();
+  dropGuestData();
   if (!S.loaded) { if (!$('.boot')) app.innerHTML = LOADER(LOADLINES[Math.floor(Math.random() * LOADLINES.length)]); return; }
   if (S.user && (!S.cfgReady || !S.subReady)) { if (!$('.boot')) app.innerHTML = LOADER(LOADLINES[Math.floor(Math.random() * LOADLINES.length)]); armGatePaint(); return; }
   if (gateT) { clearTimeout(gateT); gateT = 0; }
-  if (S.user && !lifeOn() && !S.store.ltSeen && !S.lifeShown) { S.lifeShown = true; S.mainStore = { ...S.mainStore, ltSeen: 1 }; if (S.aw === 'main') S.store = S.mainStore; commit(['main']); if (S.tab !== 'welcome') { location.hash = '#welcome'; return; } }
+  if (S.user && !lifeOn() && !S.store.ltSeen && !S.lifeShown && !welc.seen && !welcLocalSeen(S.user.uid)) { S.lifeShown = true; welcOnce(S.user.uid); S.mainStore = { ...S.mainStore, ltSeen: 1 }; if (S.aw === 'main') S.store = S.mainStore; commit(['main']); if (S.tab !== 'welcome') { location.hash = '#welcome'; return; } }
   if (S.tab === 'shared') { location.hash = '#debts'; return; }
   if (S.tab === 'setup:gm') { S.dform.w = 'gm'; location.hash = '#debts'; return; }
   if (S.tab === 'log') { S.rtab = 'moves'; location.hash = '#reports'; return; }

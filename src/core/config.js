@@ -2,7 +2,7 @@
 import { S, EMPTY } from '../state.js';
 import { initializeApp, getAuth, collection, writeBatch, doc, onSnapshot, updateDoc, getDocFromServer, getDocs, runTransaction, setDoc, getDoc, serverTimestamp, arrayUnion, arrayRemove } from '../firebase.js';
 import { save, ic, commit, applyRecurring, ensureSrcInit, logErr, toast, stats, admLoad } from './actions.js';
-import { num, esc, mkey, digits } from '../lib/format.js';
+import { num, esc, mkey, digits, AMT_MAX } from '../lib/format.js';
 import { render } from './render.js';
 import { dparse, dcgOk, shClean, subShares, loadOwnShareData } from './entries.js';
 import { shell, chipsHtml } from './ui-shell.js';
@@ -381,40 +381,45 @@ export function loadRoot(raw, fromCache) {
 
 export const curName = () => S.aw === 'main' ? S.wl.n : (S.wl.x.find((w) => w.id === S.aw) || { n: S.wl.n }).n;
 
+// No money field may hold more than the cap the forms enforce. Imported or older data that
+// carries more is clamped here, so one bad record cannot break a screen or the totals.
+const capM = (v) => { const n = Math.round(+v || 0); return n > AMT_MAX ? AMT_MAX : (n > 0 ? n : 0); };
+
 export function cleanE(arr0) {
   const arr = arr0;
   return (Array.isArray(arr) ? arr : []).filter((x) => x && typeof x.a === 'number' && typeof x.m === 'string' && (x.k === 'o' || x.k === 'i'))
-    .map((x) => { const o = { i: +x.i || 0, m: x.m, d: +x.d || 1, k: x.k, c: String(x.c), a: x.a, n: String(x.n || '').slice(0, 30) }; if (x.nt) o.nt = String(x.nt).slice(0, 30); if (+x.gi > 0) o.gi = +x.gi; if (x.r) o.r = +x.r; if (x.g) o.g = +x.g; if (+x.s > 0) o.s = +x.s; if (+x.src > 0) o.src = +x.src; if (+x.fa > 0) o.fa = +x.fa; return o; });
+    .map((x) => { const o = { i: +x.i || 0, m: x.m, d: +x.d || 1, k: x.k, c: String(x.c), a: capM(x.a), n: String(x.n || '').slice(0, 30) }; if (x.nt) o.nt = String(x.nt).slice(0, 30); if (+x.gi > 0) o.gi = +x.gi; if (x.r) o.r = +x.r; if (x.g) o.g = +x.g; if (+x.s > 0) o.s = +x.s; if (+x.src > 0) o.src = +x.src; if (+x.fa > 0) o.fa = +x.fa; return o; });
 }
 
 export function clean(p) {
   const s = EMPTY();
-  s.inc = Math.max(0, +p.inc || 0); s.gn = String(p.gn || '').slice(0, 40); s.gt = Math.max(0, +p.gt || 0);
+  s.inc = capM(p.inc); s.gn = String(p.gn || '').slice(0, 40); s.gt = capM(p.gt);
   s.np = Math.min(90, Math.max(10, +p.np || 50)); s.sp = Math.min(60, Math.max(0, +p.sp || 20));
   s.num = p.num === 'ar' ? 'ar' : 'en';
   s.e = cleanE(p.e);
   { const ft = ['bank', 'cash', 'wallet', 'other']; const fa0 = (Array.isArray(p.fa) ? p.fa : []).filter((x) => x && +x.i > 0 && String(x.n || '').replace(/[<>&"'`]/g, '').trim()).map((x) => ({ i: +x.i, n: String(x.n).replace(/[<>&"'`]/g, '').trim().slice(0, 20), t: ft.includes(x.t) ? x.t : 'other', b: Number.isFinite(+x.b) ? Math.round(+x.b * 100) / 100 : 0, ...(Number.isFinite(+x.adj) && +x.adj !== 0 ? { adj: Math.round(+x.adj * 100) / 100 } : {}) })).slice(0, 8); if (fa0.length) s.fa = fa0; else if (Array.isArray(p.fa) && p.fa.length) s.fa = EMPTY().fa; }
-  s.tf = (Array.isArray(p.tf) ? p.tf : []).filter((x) => x && +x.a > 0 && s.fa.some((y) => y.i === +x.f) && s.fa.some((y) => y.i === +x.t) && +x.f !== +x.t && /^\d{4}-\d{2}$/.test(String(x.m))).map((x) => ({ i: +x.i || 0, m: String(x.m), d: Math.min(31, Math.max(1, +x.d || 1)), f: +x.f, t: +x.t, a: +x.a })).slice(0, 300);
+  s.tf = (Array.isArray(p.tf) ? p.tf : []).filter((x) => x && +x.a > 0 && s.fa.some((y) => y.i === +x.f) && s.fa.some((y) => y.i === +x.t) && +x.f !== +x.t && /^\d{4}-\d{2}$/.test(String(x.m))).map((x) => ({ i: +x.i || 0, m: String(x.m), d: Math.min(31, Math.max(1, +x.d || 1)), f: +x.f, t: +x.t, a: capM(x.a) })).slice(0, 300);
   s.fl = s.fa.some((y) => y.i === +p.fl) ? +p.fl : 0;
   s.fi = +p.fi ? 1 : 0;
-  s.sal = p.sal && typeof p.sal === 'object' && +p.sal.a > 0 ? { a: Math.round(+p.sal.a * 100) / 100, d: Math.min(28, Math.max(1, +p.sal.d || 1)), fa: +p.sal.fa || 0, sm: /^\d{4}-\d{2}$/.test(String(p.sal.sm || '')) ? String(p.sal.sm) : '' } : null;
-  s.salm = {}; if (p.salm && typeof p.salm === 'object') for (const k2 of Object.keys(p.salm)) { const v2 = p.salm[k2]; if (!/^\d{4}-\d{2}$/.test(k2) || !v2 || typeof v2 !== 'object') continue; if (v2.st === 'ok' && +v2.a > 0) s.salm[k2] = { st: 'ok', a: +v2.a, d: Math.min(31, Math.max(1, +v2.d || 1)), fa: +v2.fa || 0 }; else if (v2.st === 'skip') s.salm[k2] = { st: 'skip' }; }
+  s.sal = p.sal && typeof p.sal === 'object' && +p.sal.a > 0 ? { a: capM(p.sal.a), d: Math.min(28, Math.max(1, +p.sal.d || 1)), fa: +p.sal.fa || 0, sm: /^\d{4}-\d{2}$/.test(String(p.sal.sm || '')) ? String(p.sal.sm) : '' } : null;
+  s.salm = {}; if (p.salm && typeof p.salm === 'object') for (const k2 of Object.keys(p.salm)) { const v2 = p.salm[k2]; if (!/^\d{4}-\d{2}$/.test(k2) || !v2 || typeof v2 !== 'object') continue; if (v2.st === 'ok' && +v2.a > 0) s.salm[k2] = { st: 'ok', a: capM(v2.a), d: Math.min(31, Math.max(1, +v2.d || 1)), fa: +v2.fa || 0 }; else if (v2.st === 'skip') s.salm[k2] = { st: 'skip' }; }
   s.cc = (Array.isArray(p.cc) ? p.cc : []).filter((x) => x && /^cx\d+$/.test(String(x.v)) && String(x.l || '').trim()).map((x) => ({ v: String(x.v), l: String(x.l).replace(/[<>&"'`]/g, '').trim().slice(0, 20), b: x.b === 'need' ? 'need' : 'want' })).slice(0, 30);
   s.ic = (Array.isArray(p.ic) ? p.ic : []).filter((x) => x && /^ix\d+$/.test(String(x.v)) && String(x.l || '').replace(/[<>&"'`]/g, '').trim()).map((x) => ({ v: String(x.v), l: String(x.l).replace(/[<>&"'`]/g, '').trim().slice(0, 20) })).slice(0, 30);
   const okc = (c) => CATS.slice(0, N0).some((x) => x.v === c) || s.cc.some((x) => x.v === c);
-  if (p.bg && typeof p.bg === 'object') for (const c of Object.keys(p.bg)) if (okc(c) && c !== 'save' && +p.bg[c] > 0) s.bg[c] = +p.bg[c];   if (p.sbg && typeof p.sbg === 'object') { let n2 = 0; for (const k of Object.keys(p.sbg)) { if (!/^\d+$/.test(k) || !(+p.sbg[k] > 0)) continue; if (++n2 > 300) break; s.sbg[k] = +p.sbg[k]; } }
-  s.rc = (Array.isArray(p.rc) ? p.rc : []).filter((x) => x && okc(x.c) && +x.a > 0).map((x) => ({ i: +x.i || 0, c: x.c, a: +x.a, n: String(x.n || '').slice(0, 30), d: Math.min(28, Math.max(1, +x.d || 1)), sm: String(x.sm || '') }));
-  s.gl = Array.isArray(p.gl) ? p.gl.filter((x) => x && +x.t > 0).map((x) => { const o = { i: +x.i || 0, n: String(x.n || '').slice(0, 40), t: +x.t }; if (/^\d{4}-(0[1-9]|1[0-2])$/.test(String(x.d || ''))) o.d = String(x.d); return o; }) : [];
-  if (!Array.isArray(p.gl) && +p.gt > 0 && p.gn) s.gl = [{ i: 1, n: String(p.gn).slice(0, 40), t: +p.gt }];
+  if (p.bg && typeof p.bg === 'object') for (const c of Object.keys(p.bg)) if (okc(c) && c !== 'save' && +p.bg[c] > 0) s.bg[c] = capM(p.bg[c]);   if (p.sbg && typeof p.sbg === 'object') { let n2 = 0; for (const k of Object.keys(p.sbg)) { if (!/^\d+$/.test(k) || !(+p.sbg[k] > 0)) continue; if (++n2 > 300) break; s.sbg[k] = capM(p.sbg[k]); } }
+  s.rc = (Array.isArray(p.rc) ? p.rc : []).filter((x) => x && okc(x.c) && +x.a > 0).map((x) => ({ i: +x.i || 0, c: x.c, a: capM(x.a), n: String(x.n || '').slice(0, 30), d: Math.min(28, Math.max(1, +x.d || 1)), sm: String(x.sm || '') }));
+  s.gl = Array.isArray(p.gl) ? p.gl.filter((x) => x && +x.t > 0).map((x) => { const o = { i: +x.i || 0, n: String(x.n || '').slice(0, 40), t: capM(x.t) }; if (/^\d{4}-(0[1-9]|1[0-2])$/.test(String(x.d || ''))) o.d = String(x.d); return o; }) : [];
+  if (!Array.isArray(p.gl) && +p.gt > 0 && p.gn) s.gl = [{ i: 1, n: String(p.gn).slice(0, 40), t: capM(p.gt) }];
   s.gn = ''; s.gt = 0;
   s.adU = Math.max(0, +p.adU || 0);
   s.adF = p.adF && typeof p.adF === 'object' && typeof p.adF.k === 'string' ? { k: String(p.adF.k), u: +p.adF.u || 0 } : null;
   s.lt = Math.max(0, +p.lt || 0); s.ltSeen = +p.ltSeen ? 1 : 0; s.ltc = typeof p.ltc === 'string' ? p.ltc.slice(0, 40) : '';
-  s.qk = (Array.isArray(p.qk) ? p.qk : []).filter((x) => x && okc(x.c) && +x.a > 0).map((x) => ({ i: +x.i || 0, l: String(x.l || '').slice(0, 20), c: x.c, a: +x.a }));
+  if (welc.seen) s.ltSeen = 1;
+  s.qk = (Array.isArray(p.qk) ? p.qk : []).filter((x) => x && okc(x.c) && +x.a > 0).map((x) => ({ i: +x.i || 0, l: String(x.l || '').slice(0, 20), c: x.c, a: capM(x.a) }));
   const idfix = (arr) => { let mx = arr.reduce((m, x) => Math.max(m, x.i), 0); arr.forEach((x) => { if (!x.i) x.i = ++mx; }); };
-  s.db = (Array.isArray(p.db) ? p.db : []).filter((x) => x && +x.t > 0 && (x.w === 'me' || x.w === 'them')).map((x) => ({ i: +x.i || 0, w: x.w, p: String(x.p || '').slice(0, 30), t: +x.t, mo: Math.max(0, +x.mo || 0), dd: Math.min(28, Math.max(0, +x.dd || 0)), n: String(x.n || '').slice(0, 40), sd: dparse(x.sd) ? x.sd : '', ed: dparse(x.ed) ? x.ed : '', ...(x.ty === 'open' || x.ty === 'lump' ? { ty: x.ty } : {}), ...(x.ty === 'lump' && dparse(x.ld) ? { ld: x.ld } : {}), ...(dcgOk(x.cg, s) ? { cg: x.cg } : {}), py: (Array.isArray(x.py) ? x.py : []).filter((y) => y && +y.a > 0).map((y) => { const o = { m: String(y.m || ''), d: +y.d || 1, a: +y.a }; if (+y.e > 0) o.e = +y.e; return o; }).slice(-300), ...(+x.sh === 1 ? { sh: 1 } : {}), ...shClean(x) }));
-  s.gm = (Array.isArray(p.gm) ? p.gm : []).filter((x) => x && +x.a > 0 && +x.m >= 2).map((x) => ({ i: +x.i || 0, n: String(x.n || 'جمعية').slice(0, 24), a: +x.a, m: Math.min(60, Math.max(2, Math.round(+x.m))), t: Math.min(60, Math.max(1, Math.round(+x.t) || 1)), dd: Math.min(28, Math.max(0, Math.round(+x.dd) || 0)), s: String(x.s || ''), sd: dparse(x.sd) ? x.sd : '', ed: dparse(x.ed) ? x.ed : '', ...(+x.sh === 1 ? { sh: 1 } : {}), ...shClean(x) }));
-  s.wl = (Array.isArray(p.wl) ? p.wl : []).filter((x) => x && +x.a > 0 && String(x.n || '').trim()).map((x) => ({ i: +x.i || 0, n: String(x.n).trim().replace(/[<>&"'`]/g, '').slice(0, 40), a: +x.a, d: /^\d{4}-\d{2}-\d{2}$/.test(String(x.d || '')) ? x.d : '', ...(+x.got === 1 ? { got: 1 } : {}) })).slice(0, 100);
+  s.db = (Array.isArray(p.db) ? p.db : []).filter((x) => x && +x.t > 0 && (x.w === 'me' || x.w === 'them')).map((x) => ({ i: +x.i || 0, w: x.w, p: String(x.p || '').slice(0, 30), t: capM(x.t), mo: capM(x.mo), dd: Math.min(28, Math.max(0, +x.dd || 0)), n: String(x.n || '').slice(0, 40), sd: dparse(x.sd) ? x.sd : '', ed: dparse(x.ed) ? x.ed : '', ...(x.ty === 'open' || x.ty === 'lump' ? { ty: x.ty } : {}), ...(x.ty === 'lump' && dparse(x.ld) ? { ld: x.ld } : {}), ...(dcgOk(x.cg, s) ? { cg: x.cg } : {}), py: (Array.isArray(x.py) ? x.py : []).filter((y) => y && +y.a > 0).map((y) => { const o = { m: String(y.m || ''), d: +y.d || 1, a: capM(y.a) }; if (+y.e > 0) o.e = +y.e; return o; }).slice(-300), ...(+x.sh === 1 ? { sh: 1 } : {}), ...shClean(x) }));
+  s.gm = (Array.isArray(p.gm) ? p.gm : []).filter((x) => x && +x.a > 0 && +x.m >= 2).map((x) => ({ i: +x.i || 0, n: String(x.n || 'جمعية').slice(0, 24), a: capM(x.a), m: Math.min(60, Math.max(2, Math.round(+x.m))), t: Math.min(60, Math.max(1, Math.round(+x.t) || 1)), dd: Math.min(28, Math.max(0, Math.round(+x.dd) || 0)), s: String(x.s || ''), sd: dparse(x.sd) ? x.sd : '', ed: dparse(x.ed) ? x.ed : '', ...(+x.sh === 1 ? { sh: 1 } : {}), ...shClean(x) }));
+  s.wl = (Array.isArray(p.wl) ? p.wl : []).filter((x) => x && +x.a > 0 && String(x.n || '').trim()).map((x) => ({ i: +x.i || 0, n: String(x.n).trim().replace(/[<>&"'`]/g, '').slice(0, 40), a: capM(x.a), d: /^\d{4}-\d{2}-\d{2}$/.test(String(x.d || '')) ? x.d : '', ...(+x.got === 1 ? { got: 1 } : {}) })).slice(0, 100);
   s.bk = {}; if (p.bk && typeof p.bk === 'object') for (const c of Object.keys(p.bk)) if (okc(c) && c !== 'save' && (p.bk[c] === 'need' || p.bk[c] === 'want')) s.bk[c] = p.bk[c];
   s.sc = (Array.isArray(p.sc) ? p.sc : []).filter((x) => x && +x.i > 0 && okc(x.c) && x.c !== 'save' && String(x.l || '').trim()).map((x) => ({ i: +x.i, c: x.c, l: String(x.l).trim().slice(0, 20), g: SUBIC.includes(x.g) ? x.g : '' })).slice(0, 200);
   s.ro = p.ro !== false;
@@ -632,6 +637,14 @@ export async function startSubs(u) {
 
 export const VAPID = 'BDMZUBwS0h46DHDfRkFV_BtJAG276CVeX0ag8HHXgDkW_EF4q-StL4Rb1yYZZq7I_W-19Wr2gd_aDZQ9JAoYj2Q';
 
+// The welcome screen with the lifetime offer shows once per account. The server flag (ltSeen)
+// can be lost when a snapshot lands after the write, so the device keeps its own copy keyed by
+// the uid, and the session keeps a sticky flag the snapshot can't reset.
+export const welc = { seen: false };
+export const welcLocalSeen = (uid) => { try { return !!uid && localStorage.getItem('fls.welc') === String(uid); } catch (e) { return false; } };
+export const welcLocalMark = (uid) => { try { if (uid) localStorage.setItem('fls.welc', String(uid)); } catch (e) {} };
+export const welcOnce = (uid) => { welc.seen = true; welcLocalMark(uid); };
+
 export const pushOK = () => 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window;
 
 export const myTok = () => { try { return localStorage.getItem('fulusi.pt') || ''; } catch (e) { return ''; } };
@@ -708,6 +721,12 @@ export function goldHtml() {
 }
 
 export const LK = 'fulusi.lk';
+
+// The lock is a device setting: signing out must not throw it away, and the app asks for it
+// again every time it is opened, including a full reload and a return from the background.
+export const LK_KEEP = /^(fulusi\.guest|fulusi\.th|fulusi\.pt|fulusi\.lk|fls\.)/;
+export const LKIDLE = 10000;
+export const lockDue = (hiddenMs) => hiddenMs >= LKIDLE;
 
 export const lkGet = () => { try { return JSON.parse(localStorage.getItem(LK) || 'null'); } catch (e) { return null; } };
 

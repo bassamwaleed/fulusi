@@ -1,7 +1,7 @@
 // Secondary screens (settings, admin, feedback), loaded on demand.
 import { S } from '../state.js';
-import { checkAdmin, save, ic, budgetRows, subUsage, goalBox, pushSection, lockHtml, bindPush, bindLock, toast, addIncSrc, addCustomCat, nid, bindGoalBox, stats, admLoad } from '../core/actions.js';
-import { fmt, esc, num, digits, mkey } from '../lib/format.js';
+import { checkAdmin, save, ic, budgetRows, subUsage, goalBox, pushSection, lockHtml, bindPush, bindLock, toast, addIncSrc, addCustomCat, nid, bindGoalBox, stats, admLoad, monthIncomeSummary } from '../core/actions.js';
+import { fmt, esc, num, digits, mkey, bigAmt, roundNote, BIG_MSG } from '../lib/format.js';
 import { gFmt, goldGrams, zakatCalc } from '../lib/gold.js';
 import { $, CATS, bOf, acc, subList, catLabel, goldHtml, lifeOn, curName, loadGold, goldTick, subOn, featOk, pfOn, openPro, clean, DAY, tms, admLog, fb, PRESETS, app } from '../core/config.js';
 import { shell, chipsHtml, nrm, loadVRules } from '../core/ui-shell.js';
@@ -15,11 +15,12 @@ export function settingsView() {
   checkAdmin();
   const totalSaved = S.store.e.filter((x) => x.k === 'o' && x.c === 'save').reduce((s, x) => s + x.a, 0);
   const backup = JSON.stringify(S.store);
+  const incSum = monthIncomeSummary(S.store, S.THIS);
   const part = S.tab === 'setup' ? 'main' : S.tab.startsWith('setup:') ? S.tab.slice(6) : 'main';
   const gz = (n) => n > 0 ? n + ' ✓' : 'مفيش';
   const menuGroups = [
     ['فلوسك كل شهر', [
-      ['inc', 'wallet', 'دخلي الشهري', 'كام بتقبض، وتتقسم إزاي بين ضروريات ورغبات وادخار', S.store.inc ? fmt(S.store.inc) + ' · ' + S.store.np + '٪ / ' + (100 - S.store.np - S.store.sp) + '٪ / ' + S.store.sp + '٪' : 'لسه ما حددتش'],
+      ['inc', 'wallet', 'دخلي الشهري', 'كام بتقبض، وتتقسم إزاي بين ضروريات ورغبات وادخار', incSum.total > 0 ? fmt(incSum.total) + ' · ' + S.store.np + '٪ / ' + (100 - S.store.np - S.store.sp) + '٪ / ' + S.store.sp + '٪' : 'لسه ما حددتش'],
       ['bg', 'chart', 'حد لكل نوع مصروف', 'مثلا: أكل لحد 2000 ج في الشهر، وهنبهك لو قربت', Object.keys(S.store.bg || {}).length ? Object.keys(S.store.bg).length + ' نوع له حد' : 'مفيش حدود'],
       ['rc', 'list', 'مصاريف ثابتة', 'اللي بتتدفع كل شهر زي الإيجار والاشتراكات', gz(S.store.rc.length)]
     ]],
@@ -36,7 +37,8 @@ export function settingsView() {
   const backBar = part === 'main' ? '' : `<a class="backl" href="#settings">${ic('chev')}<span>الإعدادات</span></a>`;
   shell(`${backBar}<div class="parts show-${part}">${part === 'main' ? menuHtml + '<section class="ps m"><button class="btn sec" id="tourbtn" type="button" style="display:block;width:100%;margin-bottom:14px">شوف جولة التطبيق</button><p class="eyebrow">رأيك يهمنا</p><h2>عندك اقتراح أو مشكلة؟</h2><a class="btn sec" href="#feedback" style="display:block;text-align:center;text-decoration:none">ابعت رأيك للإدارة</a></section>' + accDelHtml() + '<p class="sub" style="text-align:center;font-size:13px;margin:14px 0 4px">الإصدار <bdi dir="ltr">' + VER + '</bdi></p>' : ''}${S.isAdm ? '<section class="ps m"><p class="eyebrow">للأدمن</p><h2>لوحة الإدارة</h2><a class="btn" href="#admin" style="display:block;text-align:center;text-decoration:none">افتح لوحة الأدمن</a></section>' : ''}
   <section class="ps p-inc"><p class="eyebrow">الأساسيات</p><h2>دخلك</h2>${S.store.sal ? '<p class="sub" style="font-size:13px">المرتب مفعّل: دخلك الشهري بيتحدد من تأكيد المرتب كل شهر من <a href="#salary">صفحة المرتب</a>.</p>' : ''}
-  <label for="inc">${S.store.inc ? 'الدخل الحالي ' + fmt(S.store.inc) + '. اكتب رقم جديد للتغيير' : 'دخلك الشهري الثابت (جنيه)'}</label><input id="inc" type="text" inputmode="decimal">
+  ${incSum.recorded ? `<p class="sub" style="font-size:13px">دخل الشهر ده من اللي سجلته: <b>${fmt(incSum.total)}</b> ج${incSum.extra > 0 && incSum.base > 0 ? ' (منهم ' + fmt(incSum.extra) + ' دخل إضافي)' : ''} — مش محتاج تكتبه تاني.</p>` : ''}
+  <label for="inc">${S.store.inc ? 'الدخل الثابت ' + fmt(S.store.inc) + '. اكتب رقم جديد للتغيير' : 'دخلك الشهري الثابت (جنيه)'}</label><input id="inc" type="text" inputmode="decimal">
   <button class="btn" id="saveinc" type="button">حفظ الدخل</button>
   <p class="sub" style="font-size:13px">دخلك بيتغير؟ حط أقل شهر متوقعه، وسجّل أي زيادة كدخل إضافي.</p></section>
   <section class="ps p-inc"><p class="eyebrow">توزيع الدخل</p><h2>النسب</h2>
@@ -104,18 +106,18 @@ export function settingsView() {
   if ($('#ccadd')) $('#ccadd').onclick = () => { const r = addCustomCat($('#ccn').value, $('#ccb').value); if (!r.ok) { $('#ccmsg').textContent = r.err; return; } toast('اتضاف التصنيف ✓'); save(r.next); };
   document.querySelectorAll('[data-ccdel]').forEach((b) => b.onclick = () => { const v = b.dataset.ccdel; if (S.store.e.some((x) => x.c === v) || S.store.bg[v]) return; save({ ...S.store, cc: S.store.cc.filter((c) => c.v !== v) }); });
   document.querySelectorAll('[data-cb]').forEach((el) => el.onchange = () => { const bk = { ...S.store.bk }; const c = el.dataset.cb, d = (CATS.find((x) => x.v === c) || {}).b; if (el.value === d) delete bk[c]; else bk[c] = el.value; save({ ...S.store, bk }); });
-  $('#saveinc').onclick = () => { const v = num($('#inc').value); if (v) { S.setMsg = 'اتحفظ الدخل ✓'; save({ ...S.store, inc: v }); } else $('#smsg').textContent = 'اكتب رقم صحيح.'; };
+  $('#saveinc').onclick = () => { if (bigAmt($('#inc').value)) { $('#smsg').textContent = BIG_MSG; return; } const v = num($('#inc').value); if (v) { S.setMsg = 'اتحفظ الدخل ✓' + roundNote($('#inc').value); save({ ...S.store, inc: v }); } else $('#smsg').textContent = 'اكتب رقم صحيح.'; };
   if (part === 'gd') { loadGold(false); if (!S.goldTimer) S.goldTimer = setInterval(goldTick, 300000); }
   document.querySelectorAll('[data-chips=gk] .chip').forEach((b) => b.onclick = () => { try { localStorage.setItem('fulusi_gk', b.dataset.v); } catch (e) {} render(); });
   $('#gdref').onclick = () => { loadGold(true); render(); };
   document.querySelectorAll('[data-gg]').forEach((i) => i.oninput = () => { const g = goldGrams(); g[i.dataset.gg] = i.value; localStorage.setItem('fulusi_gg', JSON.stringify(g)); $('#zres').innerHTML = zakatCalc(S.goldP); });
-  $('#savegoal').onclick = () => { const t = num($('#gt').value), n = $('#gn').value.trim(), gd = $('#gd').value; if (gd && (!/^\d{4}-\d{2}$/.test(gd) || gd < S.THIS)) { $('#smsg').textContent = 'اختار شهر من الشهر ده أو بعده.'; return; } if (n && t) { S.setMsg = 'اتضاف الهدف ✓'; save({ ...S.store, gl: [...S.store.gl, gd ? { i: nid(S.store.gl), n: n.slice(0, 40), t, d: gd } : { i: nid(S.store.gl), n: n.slice(0, 40), t }] }); } else $('#smsg').textContent = 'اكتب اسم الهدف ومبلغه.'; };
+  $('#savegoal').onclick = () => { if (bigAmt($('#gt').value)) { $('#smsg').textContent = BIG_MSG; return; } const t = num($('#gt').value), n = $('#gn').value.trim(), gd = $('#gd').value; if (gd && (!/^\d{4}-\d{2}$/.test(gd) || gd < S.THIS)) { $('#smsg').textContent = 'اختار شهر من الشهر ده أو بعده.'; return; } if (n && t) { S.setMsg = 'اتضاف الهدف ✓' + roundNote($('#gt').value); save({ ...S.store, gl: [...S.store.gl, gd ? { i: nid(S.store.gl), n: n.slice(0, 40), t, d: gd } : { i: nid(S.store.gl), n: n.slice(0, 40), t }] }); } else $('#smsg').textContent = 'اكتب اسم الهدف ومبلغه.'; };
   bindGoalBox();
   document.querySelectorAll('[data-qkdel]').forEach((b) => b.onclick = () => save({ ...S.store, qk: S.store.qk.filter((q) => q.i !== +b.dataset.qkdel) }));
   document.querySelectorAll('[data-rcdel]').forEach((b) => b.onclick = () => { if (!confirm('تحذف المصروف الثابت ده؟ اللي اتسجل قبل كده مش هيتمسح.')) return; save({ ...S.store, rc: S.store.rc.filter((r) => r.i !== +b.dataset.rcdel) }); });
   document.querySelectorAll('[data-chips=rcat] .chip').forEach((b) => b.onclick = () => { S.rcCat = b.dataset.v; document.querySelectorAll('[data-chips=rcat] .chip').forEach((x) => x.classList.toggle('on', x === b)); });
-  $('#savebg').onclick = () => { const bg = { ...S.store.bg }; document.querySelectorAll('[data-bg]').forEach((el) => { const v = el.value.trim(); if (v === '') return; const n = num(v); if (n) bg[el.dataset.bg] = n; else delete bg[el.dataset.bg]; }); const sbg = { ...(S.store.sbg || {}) }; document.querySelectorAll('[data-sbg]').forEach((el) => { const v = el.value.trim(); if (v === '') return; const n = num(v); if (n) sbg[el.dataset.sbg] = n; else delete sbg[el.dataset.sbg]; }); if (subOn() && !featOk('budgets') && pfOn('budgets') && Object.keys(bg).length > 1) { toast('النسخة المجانية فيها ميزانية واحدة بس'); openPro(); return; } S.setMsg = 'اتحفظت الميزانية ✓ (اكتب 0 لمسح حد)'; save({ ...S.store, bg, sbg }); };
-  $('#addrc').onclick = () => { const a = num($('#ra').value), n = $('#rn').value.trim().slice(0, 30), d = parseInt(digits($('#rd').value), 10); if (!a || !n || !(d >= 1 && d <= 28)) { $('#smsg').textContent = 'اكتب الاسم والمبلغ ويوم من 1 لـ 28.'; return; } S.setMsg = 'اتضاف. هيتسجل ' + (d < S.now.getDate() ? 'من الشهر الجاي' : 'تلقائي') + ' ✓'; save({ ...S.store, rc: [...S.store.rc, { i: nid(S.store.rc), c: S.rcCat, a, n, d, sm: d < S.now.getDate() ? mkey(new Date(S.now.getFullYear(), S.now.getMonth() + 1, 1)) : S.THIS }] }); };
+  $('#savebg').onclick = () => { const bg = { ...S.store.bg }; let big = false; document.querySelectorAll('[data-bg]').forEach((el) => { const v = el.value.trim(); if (v === '') return; if (bigAmt(v)) { big = true; return; } const n = num(v); if (n) bg[el.dataset.bg] = n; else delete bg[el.dataset.bg]; }); const sbg = { ...(S.store.sbg || {}) }; document.querySelectorAll('[data-sbg]').forEach((el) => { const v = el.value.trim(); if (v === '') return; if (bigAmt(v)) { big = true; return; } const n = num(v); if (n) sbg[el.dataset.sbg] = n; else delete sbg[el.dataset.sbg]; }); if (big) { $('#smsg').textContent = BIG_MSG; return; } if (subOn() && !featOk('budgets') && pfOn('budgets') && Object.keys(bg).length > 1) { toast('النسخة المجانية فيها ميزانية واحدة بس'); openPro(); return; } S.setMsg = 'اتحفظت الميزانية ✓ (اكتب 0 لمسح حد)'; save({ ...S.store, bg, sbg }); };
+  $('#addrc').onclick = () => { if (bigAmt($('#ra').value)) { $('#smsg').textContent = BIG_MSG; return; } const a = num($('#ra').value), n = $('#rn').value.trim().slice(0, 30), d = parseInt(digits($('#rd').value), 10); if (!a || !n || !(d >= 1 && d <= 28)) { $('#smsg').textContent = 'اكتب الاسم والمبلغ ويوم من 1 لـ 28.'; return; } S.setMsg = 'اتضاف. هيتسجل ' + (d < S.now.getDate() ? 'من الشهر الجاي' : 'تلقائي') + ' ✓'; save({ ...S.store, rc: [...S.store.rc, { i: nid(S.store.rc), c: S.rcCat, a, n, d, sm: d < S.now.getDate() ? mkey(new Date(S.now.getFullYear(), S.now.getMonth() + 1, 1)) : S.THIS }] }); };
   document.querySelectorAll('[data-chips=th] .chip').forEach((b) => b.onclick = () => save({ ...S.store, th: b.dataset.v }));
   document.querySelectorAll('[data-chips=num] .chip').forEach((b) => b.onclick = () => { save({ ...S.store, num: b.dataset.v }); setTimeout(() => { try { render(); } catch (e) {} }, 30); });
   const ib = $('#inst'); if (ib) ib.onclick = async () => { S.installEv.prompt(); try { await S.installEv.userChoice; } catch (e) {} S.installEv = null; render(); };

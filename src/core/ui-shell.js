@@ -1,9 +1,9 @@
-// The app shell: the entry sheet, the auth screen, the tour, the guest screen and guest import, the shell with the hero and the tab bar, and the quick-add parser tables.
+// The app shell: the entry sheet, the auth screen, the tour, the shell with the hero and the tab bar, and the quick-add parser tables.
 import { S } from '../state.js';
-import { $, fb, subList, refreshClock, app, auth, catLabel, cleanE, lifeOn, curName, subBar, tms, CATS, PRESETS } from './config.js';
+import { $, fb, subList, refreshClock, app, auth, catLabel, cleanE, lifeOn, curName, subBar, tms, CATS, PRESETS, LK_KEEP } from './config.js';
 import { closeSheet, drawSheet, save, smsHtml, mdHtml, incHtml, srcPick, defSrc, srcWarn, dOff, dfld, smsWire, keepSheet, qsCreate, addIncSrc, addCustomCat, nid, toast, dpld, ic, budgetNote, subBudgetNote, applyDigits, micToggle, checkAdmin, stats, applyRecurring, openSheet, subById, micSay } from './actions.js';
 import { XCSS, XH, render, ntAlerts, installedMode, SIGNIN_FLAG } from './render.js';
-import { esc, num, fmt, mname, digits } from '../lib/format.js';
+import { esc, num, fmt, mname, digits, bigAmt, roundNote, BIG_MSG } from '../lib/format.js';
 import { dparse, SR, ymd, addEntry, entryDate } from './entries.js';
 import { signInWithPopup, GoogleAuthProvider, sendPasswordResetEmail, createUserWithEmailAndPassword, sendEmailVerification, signInWithEmailAndPassword, waitForPendingWrites, signOut, getDocs, collection, setDoc, doc, serverTimestamp } from '../firebase.js';
 import { wlAvail, switchW } from './reports.js';
@@ -30,6 +30,7 @@ export function drawSheet0() {
   ${smsHtml()}
   ${S.sh.wg ? '' : `<div class="chips" style="margin:0 0 6px"><span class="dtag w" style="font-weight:700">${S.sh.kind === 'i' ? 'دخل' : 'مصروف'}</span><button type="button" class="chip" data-sk="${S.sh.kind === 'i' ? 'o' : 'i'}">غيّر لـ ${S.sh.kind === 'i' ? 'مصروف' : 'دخل'}</button></div>`}
   <div class="amtbox"><input id="samt" class="amt" type="text" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(S.sh.amt)}"><span>جنيه</span></div>
+  <p class="msg bad" id="samtmsg" style="margin:0 0 4px;min-height:18px">${bigAmt(S.sh.amt) ? BIG_MSG : ''}</p>
   <div class="chips qamt">${[10, 20, 50, 100, 200].map((v) => `<button type="button" class="chip ${String(S.sh.amt) === String(v) ? 'on' : ''}" data-qamt="${v}">${v}</button>`).join('')}</div>
   ${S.sh.kind === 'o' ? mdHtml() : incHtml()}
   ${goalChips}
@@ -46,7 +47,7 @@ export function drawSheet0() {
   document.querySelectorAll('[data-qsadd]').forEach((b) => b.onclick = () => { keepSheet(); S.qsAdd = 'sheet'; drawSheet(); setTimeout(() => { const q = $('#qsn'); if (q) q.focus(); }, 50); });
   if ($('#qsno')) $('#qsno').onclick = () => { keepSheet(); S.qsAdd = null; drawSheet(); };
   if ($('#qsok')) $('#qsok').onclick = () => { keepSheet(); const f = qsCreate(); if (!f) return; S.sh.fa = f.i; S.qsAdd = null; save({ ...S.store, fa: [...S.store.fa, f] }); drawSheet(); };
-  if ($('#samt')) $('#samt').addEventListener('input', () => { const w = $('#swarn'); if (w && S.sh && S.sh.kind === 'o') w.innerHTML = srcWarn(S.sh.fa === undefined ? defSrc() : S.sh.fa, num($('#samt').value)); });
+  if ($('#samt')) $('#samt').addEventListener('input', () => { const w = $('#swarn'); if (w && S.sh && S.sh.kind === 'o') w.innerHTML = srcWarn(S.sh.fa === undefined ? defSrc() : S.sh.fa, num($('#samt').value)); const m2 = $('#samtmsg'); if (m2) m2.textContent = bigAmt($('#samt').value) ? BIG_MSG : ''; const m3 = $('#smsg2'); if (m3 && m3.textContent === BIG_MSG) m3.textContent = ''; });
   document.querySelectorAll('[data-sk]').forEach((b) => b.onclick = () => { keepSheet(); S.sh.kind = b.dataset.sk; drawSheet(); });
   document.querySelectorAll('[data-sc]').forEach((b) => b.onclick = () => { keepSheet(); S.sh.cat = b.dataset.sc; S.sh.auto = false; S.sh.sub = 0; S.sh.adding = false; drawSheet(); });
   const sn2 = $('#snote'); if (sn2) sn2.addEventListener('input', () => { if (!S.sh || !S.sh.auto || S.sh.kind !== 'o' || S.sh.cat === 'save') return; const g = guessCat(sn2.value); if (g && g !== S.sh.cat) { const v = sn2.value, c0 = sn2.selectionStart; keepSheet(); S.sh.cat = g; S.sh.sub = 0; drawSheet(); const n = $('#snote'); if (n) { n.focus(); try { n.setSelectionRange(c0, c0); } catch (e) {} } } });
@@ -66,11 +67,13 @@ export function drawSheet0() {
   document.querySelectorAll('[data-qamt]').forEach((b) => b.onclick = () => { keepSheet(); S.sh.amt = b.dataset.qamt; drawSheet(); });
   document.querySelectorAll('[data-sd]').forEach((b) => b.onclick = () => { keepSheet(); S.sh.date = dOff(+b.dataset.sd); drawSheet(); });
   document.querySelectorAll('[data-chips=sgoal] .chip').forEach((b) => b.onclick = () => { keepSheet(); S.sh.goal = +b.dataset.v; drawSheet(); });
-  const q = $('#sqk'); if (q) q.onclick = () => { keepSheet(); const a = num(S.sh.amt), n = S.sh.note.trim().slice(0, 20); if (!a || !n) { $('#smsg2').textContent = 'اكتب المبلغ واسم في الملاحظة الأول.'; return; } const c = S.sh.cat; S.sh = null; drawSheet(); toast('اتحفظ زر سريع: ' + n); save({ ...S.store, qk: [...S.store.qk, { i: nid(S.store.qk), l: n, c, a }] }); };
+  const q = $('#sqk'); if (q) q.onclick = () => { keepSheet(); if (bigAmt(S.sh.amt)) { const b1 = $('#samtmsg'); if (b1) b1.textContent = BIG_MSG; $('#smsg2').textContent = BIG_MSG; return; } const a = num(S.sh.amt), n = S.sh.note.trim().slice(0, 20); if (!a || !n) { $('#smsg2').textContent = 'اكتب المبلغ واسم في الملاحظة الأول.'; return; } const c = S.sh.cat; S.sh = null; drawSheet(); toast('اتحفظ زر سريع: ' + n + roundNote(S.sh.amt)); save({ ...S.store, qk: [...S.store.qk, { i: nid(S.store.qk), l: n, c, a }] }); };
   $('#sdate').onchange = () => { const el = $('#sdate'); if (el && String(el.value || '').trim() && !dpld(el.value)) toast('التاريخ كده: يوم/شهر/سنة'); keepSheet(); drawSheet(); };
   $('#ssave').onclick = () => {
     keepSheet(); if (S.sh.kind === 'o' && S.sh.auto && S.sh.cat !== 'save') { const g = guessCat(S.sh.note); if (g) S.sh.cat = g; }
+    if (bigAmt(S.sh.amt)) { const b1 = $('#samtmsg'); if (b1) b1.textContent = BIG_MSG; $('#smsg2').textContent = BIG_MSG; return; }
     refreshClock(); const a = num(S.sh.amt); if (!a) { $('#smsg2').textContent = 'اكتب مبلغ أكبر من صفر.'; return; }
+    const rn = roundNote(S.sh.amt);
     if (!dparse(S.sh.date)) { $('#smsg2').textContent = 'اكتب تاريخ صحيح.'; return; } const m = S.sh.date.slice(0, 7), d = +S.sh.date.slice(8, 10);
     const e = { i: S.store.nx, m, d, k: S.sh.kind, c: S.sh.kind === 'i' ? ((S.store.ic || []).some((i) => i.v === S.sh.isrc) ? S.sh.isrc : 'in') : S.sh.cat, a, n: S.sh.note.trim().slice(0, 30) };
     if (S.sh.kind === 'o' && S.sh.cat !== 'save' && S.sh.sub && subList(S.sh.cat).some((b) => b.i === S.sh.sub)) e.s = S.sh.sub;
@@ -78,15 +81,17 @@ export function drawSheet0() {
     try { if (e.k === 'o') localStorage.setItem('fulusi.lc', e.c); } catch (er) {}
     const fsel = S.sh.fa === undefined ? defSrc() : S.sh.fa; if (fsel && S.store.fa.some((f) => f.i === fsel)) e.fa = fsel;
     if (S.qEditFrom) { vqLog('edit', S.qEditFrom.raw, { amt: a, cat: e.c, sub: e.s || 0, note: e.n }); S.qEditFrom = null; }
-    const wg0 = S.sh.wg || 0; toast((wg0 ? 'مبروك ✓ ' : '') + 'اتسجل ✓' + (e.k === 'o' ? budgetNote(e.c, a) + (e.s ? subBudgetNote(e.s, a) : '') : '')); S.sh = null; drawSheet();
+    const wg0 = S.sh.wg || 0; toast((wg0 ? 'مبروك ✓ ' : '') + 'اتسجل ✓' + rn + (e.k === 'o' ? budgetNote(e.c, a) + (e.s ? subBudgetNote(e.s, a) : '') : '')); S.sh = null; drawSheet();
     save({ ...S.store, fl: e.fa || 0, e: [...S.store.e, e], nx: S.store.nx + 1, wl: wg0 ? S.store.wl.map((x) => x.i === wg0 ? { ...x, got: 1 } : x) : S.store.wl });
   };
   try { applyDigits(); } catch (e) {}
 }
 
+export const AUTH_TAGLINE = 'سجّل مصروفك ودخلك في ثانية، وفلوسي يقولك فلوسك راحت فين وتقدر تصرف كام النهارده.';
+
 export function authView() {
   const up = S.authMode === 'up';
-  app.innerHTML = `<div class="auth auth2"><style>.auth2{padding:34px 20px 40px;text-align:center}.a2-logo{width:64px;height:64px;margin:0 auto 10px;border-radius:20px;display:flex;align-items:center;justify-content:center}.auth2 h1{margin:0}.auth2>.sub{margin:4px 0 22px}.a2-card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px 18px 14px;text-align:start;box-shadow:0 6px 24px rgba(37,31,33,.05)}.a2-g{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin:0!important;border-radius:12px;min-height:48px}.a2-or{display:flex;align-items:center;gap:10px;color:var(--ink3);font-size:13px;margin:16px 0 2px}.a2-or:before,.a2-or:after{content:"";flex:1;height:1px;background:var(--line)}.a2-card label{margin:10px 0 4px}.a2-card input{border-radius:12px;min-height:48px}.a2-g{margin-top:0}.a2-card .btn[type=submit]{border-radius:12px;min-height:48px;margin-top:16px;width:100%}.a2-card .msg{text-align:center;min-height:22px;margin:6px 0 0;font-size:14px}.a2-links{margin:12px 0 0;display:flex;flex-direction:column;align-items:center}.auth2 .note{border:0;background:var(--sand);border-radius:12px;padding:10px 14px;margin:14px 0 0;font-size:13px;text-align:center;color:var(--ink2)}</style><div class="a2-logo"><img src="icon.png" width="64" height="64" alt="فلوسي" style="border-radius:20px;display:block"></div><h1>فلوسي</h1><p class="sub">${up ? 'اعمل حساب عشان بياناتك تتحفظ وتتزامن على كل أجهزتك.' : 'سجّل دخولك عشان تشوف فلوسك.'}</p><div class="a2-card"><form id="af" novalidate><label for="em">الإيميل</label><input id="em" type="email" inputmode="email" autocomplete="email" dir="ltr" placeholder="name@example.com" required><label for="pw">كلمة السر ${up ? '(6 حروف على الأقل)' : ''}</label><input id="pw" type="password" autocomplete="${up ? 'new-password' : 'current-password'}" dir="ltr" required><button class="btn" type="submit">${up ? 'إنشاء الحساب' : 'دخول'}</button></form><div class="a2-or"><span>أو</span></div><button class="btn sec a2-g" id="gbtn" type="button"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.5 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C.9 16.4 0 20.1 0 24s.9 7.6 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.9 2.3-8.4 2.3-6.3 0-11.6-4-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg><span>دخول بحساب جوجل</span></button><p class="msg bad" id="aerr">${esc(S.authErr)}</p></div><div class="a2-links"><button class="link" id="swap" type="button">${up ? 'عندي حساب، دخول' : 'معنديش حساب، إنشاء حساب'}</button>${up ? '' : '<button class="link" id="reset" type="button">نسيت كلمة السر</button>'}</div><div class="note">🔒 بياناتك مرتبطة بحسابك أنت بس، ومحدش تاني يقدر يشوفها.</div><p class="sub" style="font-size:13px;text-align:center;margin:14px 0 0"><a href="about.html">من نحن</a> · <a href="blog.html">مقالات</a> · <a href="privacy.html">الخصوصية</a> · <a href="terms.html">الشروط</a> · <a href="refund.html">الاسترجاع</a> · <a href="contact.html">تواصل معنا</a></p></div>`;
+  app.innerHTML = `<div class="auth auth2"><style>.auth2{padding:34px 20px 40px;text-align:center}.a2-logo{width:64px;height:64px;margin:0 auto 10px;border-radius:20px;display:flex;align-items:center;justify-content:center}.auth2 h1{margin:0}.auth2>.sub{margin:4px 0 22px}.a2-card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px 18px 14px;text-align:start;box-shadow:0 6px 24px rgba(37,31,33,.05)}.a2-g{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin:0!important;border-radius:12px;min-height:48px}.a2-hint{text-align:center;font-size:13px;color:var(--ink3);margin:0 0 8px}.a2-or{display:flex;align-items:center;gap:10px;color:var(--ink3);font-size:13px;margin:16px 0 2px}.a2-or:before,.a2-or:after{content:"";flex:1;height:1px;background:var(--line)}.a2-card label{margin:10px 0 4px}.a2-card input{border-radius:12px;min-height:48px}.a2-g{margin-top:0}.a2-card .btn[type=submit]{border-radius:12px;min-height:48px;margin-top:16px;width:100%}.a2-card .msg{text-align:center;min-height:22px;margin:6px 0 0;font-size:14px}.a2-links{margin:12px 0 0;display:flex;flex-direction:column;align-items:center}.auth2 .note{border:0;background:var(--sand);border-radius:12px;padding:10px 14px;margin:14px 0 0;font-size:13px;text-align:center;color:var(--ink2)}</style><div class="a2-logo"><img src="icon.png" width="64" height="64" alt="فلوسي" style="border-radius:20px;display:block"></div><h1>فلوسي</h1><p class="sub">${AUTH_TAGLINE}</p><div class="a2-card"><p class="a2-hint">جوجل أسهل طريق — من غير كلمة سر</p><button class="btn sec a2-g" id="gbtn" type="button"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.5 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C.9 16.4 0 20.1 0 24s.9 7.6 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.9 2.3-8.4 2.3-6.3 0-11.6-4-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg><span>دخول بحساب جوجل</span></button><div class="a2-or"><span>أو بالإيميل</span></div><form id="af" novalidate><label for="em">الإيميل</label><input id="em" type="email" inputmode="email" autocomplete="email" dir="ltr" placeholder="name@example.com" required><label for="pw">كلمة السر ${up ? '(6 حروف على الأقل)' : ''}</label><input id="pw" type="password" autocomplete="${up ? 'new-password' : 'current-password'}" dir="ltr" required><button class="btn" type="submit">${up ? 'إنشاء الحساب' : 'دخول'}</button></form><p class="msg bad" id="aerr">${esc(S.authErr)}</p></div><div class="a2-links"><button class="link" id="swap" type="button">${up ? 'عندي حساب، دخول' : 'معنديش حساب، إنشاء حساب'}</button>${up ? '' : '<button class="link" id="reset" type="button">نسيت كلمة السر</button>'}</div><div class="note">🔒 بياناتك مرتبطة بحسابك أنت بس، ومحدش تاني يقدر يشوفها.</div><p class="sub" style="font-size:13px;text-align:center;margin:14px 0 0"><a href="about.html">من نحن</a> · <a href="blog.html">مقالات</a> · <a href="privacy.html">الخصوصية</a> · <a href="terms.html">الشروط</a> · <a href="refund.html">الاسترجاع</a> · <a href="contact.html">تواصل معنا</a></p></div>`;
   $('#gbtn').onclick = async () => { $('#aerr').className = 'msg'; $('#aerr').textContent = 'لحظة...'; try { await signInWithPopup(auth, new GoogleAuthProvider()); } catch (e) { S.authErr = ((e && e.code) || '').includes('popup-closed') ? 'قفلت نافذة جوجل قبل ما تكمّل.' : authMsg(e); $('#aerr').className = 'msg bad'; $('#aerr').textContent = S.authErr; } };
   $('#swap').onclick = () => { S.authMode = up ? 'in' : 'up'; S.authErr = ''; authView(); };
   const r = $('#reset'); if (r) r.onclick = async () => {
@@ -133,78 +138,43 @@ export async function shareWeek() {
 }
 
 export const TOUR = [
-  ['mic', 'سجّل مصروفك بصوتك', 'اضغط المايك وقول «50 مواصلات»، والتطبيق يفهمك ويسجّلها.'],
-  ['clip', 'الصق رسالة البنك', 'انسخ رسالة البنك والصقها، والتطبيق يطلّع المبلغ والتاريخ. الرسالة نفسها مبتتخزنش.'],
-  ['wallet', 'سجل الديون', 'اللي ليك واللي عليك في مكان واحد: سجّل كل دين وقسط وتابع المتبقي وتواريخ السداد.'],
-  ['clock', 'الجمعية', 'سجّل جمعيتك وتابع الأقساط المتبقية والدور بتاعك كل شهر.'],
-  ['chart', 'شارك مصروفك الأسبوع', 'اعمل صورة بمصروف أسبوعك وابعتها على واتساب أو الستوري.']
+  ['mic', 'قول مصروفك بصوتك', 'اضغط المايك وقول «50 مواصلات»، فلوسي يسمعك ويسجّل الحركة في ثانية.'],
+  ['clip', 'الصق رسالة البنك', 'انسخ رسالة البنك زي ما هي والصقها، وهو يطلّع المبلغ والتاريخ لوحده. الرسالة نفسها مبتتخزنش.'],
+  ['wallet', 'اعرف فلوسك راحت فين', 'مصاريفك مقسّمة ضروريات ورغبات وادخار، وكل نوع مصروف له حد بيبهك قبل ما تتعداه.'],
+  ['clock', 'الجمعيات والأقساط والديون', 'تابع الجمعية والقسط والدين اللي عليك واللي لك، وتعرف فاضل كام ومستحق امتى.'],
+  ['chart', 'قولك تصرف كام النهارده', 'فلوسي يحسبلك حدودك اليومية والشهرية لوحده، وتشارك مصروف أسبوعك صورة على واتساب.']
 ];
+
+// The last step's button starts the signup instead of only closing the tour.
+export const tourCta = (n) => (n === TOUR.length - 1 ? 'ابدأ' : 'التالي');
 
 export function maybeTour(force) {
   if (document.getElementById('tour')) return;
   if (!force) { if (S.user) return; try { if (localStorage.getItem('fls.tour')) return; } catch (e) { return; } }
   let n = 0; const o = document.createElement('div'); o.id = 'tour';
-  const done = () => { try { localStorage.setItem('fls.tour', '1'); } catch (e) {} o.remove(); };
+  const done = (toSignup) => {
+    try { localStorage.setItem('fls.tour', '1'); } catch (e) {}
+    o.remove();
+    if (toSignup && !S.user) { S.authMode = 'up'; S.authErr = ''; authView(); const em = document.getElementById('em'); if (em) em.focus(); }
+  };
   const draw = () => {
     const [i, t, d] = TOUR[n], last = n === TOUR.length - 1;
-    o.innerHTML = '<div class="tr-b"><button type="button" class="tr-skip" id="tskip">تخطي</button><div class="tr-ic">' + ic(i) + '</div><h2>' + esc(t) + '</h2><p>' + esc(d) + '</p><div class="tr-dots">' + TOUR.map((_, k) => '<i' + (k === n ? ' class="on"' : '') + '></i>').join('') + '</div><button type="button" class="btn tr-go" id="tgo">' + (last ? 'ابدأ' : 'التالي') + '</button></div>';
-    $('#tskip').onclick = done; $('#tgo').onclick = () => { if (last) done(); else { n++; draw(); } };
+    o.innerHTML = '<div class="tr-b"><button type="button" class="tr-skip" id="tskip">تخطي</button><div class="tr-ic">' + ic(i) + '</div><h2>' + esc(t) + '</h2><p>' + esc(d) + '</p><div class="tr-dots">' + TOUR.map((_, k) => '<i' + (k === n ? ' class="on"' : '') + '></i>').join('') + '</div><button type="button" class="btn tr-go" id="tgo">' + tourCta(n) + '</button></div>';
+    $('#tskip').onclick = () => done(false); $('#tgo').onclick = () => { if (last) done(true); else { n++; draw(); } };
   };
   o.style.cssText = 'position:fixed;inset:0;z-index:200;background:var(--page);display:flex;align-items:center;justify-content:center;padding:24px';
 document.body.appendChild(o); draw();
 }
 
 
-export async function guestImport() {
+// Trial data on the device never moves into an account: a new account starts empty and syncs
+// only its own records. Older builds let people use the app without an account and left their
+// entries in 'fulusi.guest'; that leftover is deleted here instead of being merged into the
+// account (Bassam's decision, 7 Dec 2026).
+export function dropGuestData() {
   if (S.gImp || !S.user || !S.loaded || S.aw !== 'main') return;
-  let raw = null; try { raw = localStorage.getItem('fulusi.guest'); } catch (e) { return; }
-  if (!raw) return;
-  if (S.emig && !S.entsReady) return;
-  let G = null; try { G = JSON.parse(raw); } catch (e) { G = null; }
-  if (!G || typeof G !== 'object') { try { localStorage.removeItem('fulusi.guest'); } catch (e) {} return; }
-  const g = cleanE(G.e || []);
-  const LISTS = ['gm', 'db', 'gl', 'wl', 'qk', 'rc', 'cc', 'sc'];
-  const listsIn = LISTS.filter((k) => Array.isArray(G[k]) && G[k].length > 0);
-  const miscIn = !!(G.inc > 0 || (G.sal && G.sal.a > 0) || (G.bg && Object.keys(G.bg).length) || (G.sbg && Object.keys(G.sbg).length) || (G.gn && String(G.gn).trim()));
-  if (!g.length && !listsIn.length && !miscIn) { try { localStorage.removeItem('fulusi.guest'); } catch (e) {} return; }
   S.gImp = true;
-  try {
-    const st = { ...S.store };
-    const base = st.nx || 1;
-    const ne = g.map((x, k) => { const o = { ...x, i: base + k }; delete o.g; return o; });
-    st.e = [...(st.e || []), ...ne];
-    st.nx = base + ne.length;
-    let moved = 0;
-    LISTS.forEach((k) => {
-      const srcl = Array.isArray(G[k]) ? G[k] : []; if (!srcl.length) return;
-      const cur = Array.isArray(st[k]) ? st[k].slice() : [];
-      let mx = cur.reduce((m, x) => Math.max(m, +((x && x.i) || 0)), 0);
-      srcl.forEach((x) => { if (!x || typeof x !== 'object') return; cur.push({ ...x, i: ++mx }); moved++; });
-      st[k] = cur;
-    });
-    ['bg', 'sbg'].forEach((k) => { if (G[k] && typeof G[k] === 'object') { const t = { ...(st[k] || {}) }; Object.keys(G[k]).forEach((kk) => { if (!(kk in t)) t[kk] = G[k][kk]; }); st[k] = t; } });
-    if (!(st.inc > 0) && G.inc > 0) st.inc = G.inc;
-    if (!(st.sal && st.sal.a > 0) && G.sal && G.sal.a > 0) st.sal = G.sal;
-    if (!(st.gn && String(st.gn).trim()) && G.gn) { st.gn = G.gn; st.gt = G.gt || 0; if (G.gd) st.gd = G.gd; }
-    if (Array.isArray(G.ic) && G.ic.length && !(Array.isArray(st.ic) && st.ic.length)) st.ic = G.ic;
-    const freshAcct = !(st.e || []).some((x) => !ne.includes(x)) && !(Array.isArray(st.tf) && st.tf.length) && (Array.isArray(st.fa) ? st.fa.length <= 1 && !(+((st.fa[0] || {}).b) || 0) : true);
-    if (freshAcct && Array.isArray(G.fa) && G.fa.length) {
-      st.fa = G.fa.map((f) => ({ ...f }));
-      st.tf = Array.isArray(G.tf) ? G.tf.map((x) => ({ ...x })) : [];
-      if (G.fl) st.fl = G.fl;
-      st.fi = 1;
-    }
-    if (!(st.np > 0) && G.np > 0) st.np = G.np;
-    if (!(st.sp > 0) && G.sp > 0) st.sp = G.sp;
-    const ok = await save(st);
-    if (ok !== false) {
-      try { localStorage.removeItem('fulusi.guest'); } catch (e) {}
-      const bits = [];
-      if (ne.length) bits.push(ne.length + ' حركة');
-      if (moved) bits.push(moved + ' عنصر');
-      toast(bits.length ? 'نقلنا ' + bits.join(' و') + ' من تجربتك لحسابك ✓' : 'نقلنا بيانات تجربتك لحسابك ✓');
-    } else if (S.gTry++ < 5) setTimeout(() => { S.gImp = false; guestImport(); }, 4000);
-  } catch (e) { if (S.gTry++ < 5) setTimeout(() => { S.gImp = false; guestImport(); }, 4000); }
+  try { localStorage.removeItem('fulusi.guest'); } catch (e) {}
   S.gImp = false;
 }
 
@@ -252,11 +222,12 @@ export function shell(body) {
     try { await Promise.race([waitForPendingWrites(S.db), new Promise((r) => setTimeout(r, 2500))]); } catch (e) {}
     if (!navigator.onLine && !confirm('النت واقف. لو سجلت خروج دلوقتي، أي حاجة لسه ما اتحفظتش على حسابك ممكن تضيع. تحب تكمل؟')) { clearTimeout(watchdog); if (outBtn) delete outBtn.dataset.busy; return; }
     try { await Promise.race([signOut(auth), new Promise((r) => setTimeout(r, 4000))]); } catch (e) {}
-    // Clear only this account's copy and its notification counters. The guest copy, the theme
+    // Clear only this account's copy and its notification counters. The guest copy, the theme,
+    // the app lock and the tour flag belong to the device, not to the account:
     // and the tour flag belong to the device: wiping them lost data and reset the theme, and
     // deleting the Firestore IndexedDB while it was open blocked the next boot.
     try {
-      const keep = /^(fulusi\.guest|fulusi\.th|fulusi\.pt|fls\.)/;
+      const keep = LK_KEEP;
       Object.keys(localStorage).forEach((k) => { if (/^fulusi/.test(k) && !keep.test(k) && !/^fulusi\.nt\.x/.test(k)) localStorage.removeItem(k); });
     } catch (e) {}
     try { Object.keys(sessionStorage).forEach((k) => { if (/^fulusi/.test(k) && !/^(fulusi\.guest|fulusi\.th)/.test(k)) sessionStorage.removeItem(k); }); } catch (e) {}

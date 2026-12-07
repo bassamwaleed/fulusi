@@ -5,7 +5,7 @@ import { render, FXH, syncLayers } from './render.js';
 import { reauthenticateWithCredential, EmailAuthProvider, reauthenticateWithPopup, GoogleAuthProvider, getDoc, doc, getDocs, collection, setDoc, serverTimestamp, deleteField, getDocFromServer, updateDoc, runTransaction } from '../firebase.js';
 import { SR, syncShares, gmInfo, debtRem, ymd } from './entries.js';
 import { parseQuick, qPrev, loadVQ, loadVRules, guessCat, drawSheet0 } from './ui-shell.js';
-import { esc, fmt, digits, mname, num } from '../lib/format.js';
+import { esc, fmt, digits, mname, num, bigAmt, roundNote, BIG_MSG } from '../lib/format.js';
 import { IC } from '../lib/icons.js';
 import { parseBankSms } from '../lib/sms.js';
 export function lkPad(o) {
@@ -61,7 +61,7 @@ export function lkShow() {
   if (document.getElementById('lkov')) return;
   lkPad({ title: 'فلوسي مقفول', sub: 'اكتب الرمز عشان تفتح', len: r.n || 4, forgot: true, onPin: async (pin) => {
     if (Date.now() < S.lkUntil) return { msg: 'استنى ' + Math.ceil((S.lkUntil - Date.now()) / 1000) + ' ثانية وجرّب.' };
-    if (await lkCheck(pin)) { lkUnlock(); return { done: true }; }
+    if (await lkCheck(pin)) { lkUnlock(); render(); return { done: true }; }
     S.lkFail++; if (S.lkFail >= 5) { S.lkUntil = Date.now() + 30000; S.lkFail = 0; return { msg: 'محاولات كتير. استنى 30 ثانية.' }; } return { msg: 'الرمز غلط.' };
   } });
 }
@@ -376,6 +376,14 @@ export const monthIncome = (store, mm) => {
   return { extra: ex, base: sal ? 0 : incOfMonth(store, mm) };
 };
 
+// The figure «دخلي الشهري» shows: the month's real income (the base plus what the user actually
+// recorded this month), so the row never says "لسه ما حددتش" while the home screen shows money.
+export const monthIncomeSummary = (store, mm) => {
+  const mi = monthIncome(store, mm);
+  const total = mi.base + mi.extra;
+  return { base: mi.base, extra: mi.extra, total, recorded: mi.extra > 0 };
+};
+
 export function stats(m) {
   const mine = S.store.e.filter((x) => x.m === m);
   const inc = monthIncome(S.store, m);
@@ -470,12 +478,13 @@ export function bindGoalBox() {
   if ($('#ge_cx')) $('#ge_cx').onclick = () => { S.goalEd = null; S.goalErr = ''; render(); };
   if ($('#ge_sv')) $('#ge_sv').onclick = () => {
     const g = S.store.gl.find((x) => x.i === S.goalEd); if (!g) { S.goalEd = null; return render(); }
+    if (bigAmt($('#ge_t').value)) { S.goalErr = BIG_MSG; return render(); }
     const n = $('#ge_n').value.trim().slice(0, 40), t = num($('#ge_t').value), gd = $('#ge_d').value;
     if (!n) { S.goalErr = 'اكتب اسم للهدف.'; return render(); }
     if (!t) { S.goalErr = 'اكتب مبلغ صحيح.'; return render(); }
     if (gd && (!/^\d{4}-\d{2}$/.test(gd) || gd < S.THIS)) { S.goalErr = 'اختار شهر من الشهر ده أو بعده.'; return render(); }
     const ng = { ...g, n, t }; if (gd) ng.d = gd; else delete ng.d;
-    S.goalEd = null; S.goalErr = ''; save({ ...S.store, gl: S.store.gl.map((x) => x.i === g.i ? ng : x) }); toast('اتعدل الهدف ✓');
+    S.goalEd = null; S.goalErr = ''; save({ ...S.store, gl: S.store.gl.map((x) => x.i === g.i ? ng : x) }); toast('اتعدل الهدف ✓' + roundNote($('#ge_t').value));
   };
 }
 
