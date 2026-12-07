@@ -1,6 +1,6 @@
-:root{--ink:#251f21;--ink2:#585254;--ink3:#6f676a;--line:#eae9ea;--sand:#f4efec;--teal:#73a89a;--tealbg:#e3ece9;--red:#d33a45;--page:#fcfbfa;--card:#fff;--bd:#d9d6d7;--btn:#251f21;--btnt:#fff;color-scheme:light}
-:root[data-theme=dark]{--ink:#f1eeee;--ink2:#c3bcbd;--ink3:#8f8789;--line:#2f2a2c;--sand:#2b2527;--teal:#7fbbab;--tealbg:#27332f;--red:#ef6670;--page:#171314;--card:#211c1e;--bd:#3d3638;--btn:#f1eeee;--btnt:#171314;color-scheme:dark}
-@media(prefers-color-scheme:dark){:root[data-theme=auto]{--ink:#f1eeee;--ink2:#c3bcbd;--ink3:#8f8789;--line:#2f2a2c;--sand:#2b2527;--teal:#7fbbab;--tealbg:#27332f;--red:#ef6670;--page:#171314;--card:#211c1e;--bd:#3d3638;--btn:#f1eeee;--btnt:#171314;color-scheme:dark}}
+:root{--ink:#251f21;--ink2:#585254;--ink3:#6f676a;--line:#eae9ea;--sand:#f4efec;--teal:#73a89a;--tealbg:#e3ece9;--red:#d33a45;--page:#fcfbfa;--card:#fff;--bd:#d9d6d7;--btn:#251f21;--btnt:#fff;--okbg:#f2faf5;--okbd:#7bbf9a;--badbg:#fdf1f1;--badbd:#e0a0a0;--askbg:#fdf8ec;--askbd:#d9b56b;color-scheme:light}
+:root[data-theme=dark]{--ink:#f1eeee;--ink2:#c3bcbd;--ink3:#8f8789;--line:#2f2a2c;--sand:#2b2527;--teal:#7fbbab;--tealbg:#27332f;--red:#ef6670;--page:#171314;--card:#211c1e;--bd:#3d3638;--btn:#f1eeee;--btnt:#171314;--okbg:#1d2b25;--okbd:#4f7f6b;--badbg:#2b1f20;--badbd:#7c464a;--askbg:#2a2318;--askbd:#7a6234;color-scheme:dark}
+@media(prefers-color-scheme:dark){:root[data-theme=auto]{--ink:#f1eeee;--ink2:#c3bcbd;--ink3:#8f8789;--line:#2f2a2c;--sand:#2b2527;--teal:#7fbbab;--tealbg:#27332f;--red:#ef6670;--page:#171314;--card:#211c1e;--bd:#3d3638;--btn:#f1eeee;--btnt:#171314;--okbg:#1d2b25;--okbd:#4f7f6b;--badbg:#2b1f20;--badbd:#7c464a;--askbg:#2a2318;--askbd:#7a6234;color-scheme:dark}}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--page);color:var(--ink);font-family:'Cairo','Segoe UI',Tahoma,sans-serif;font-size:15px;line-height:1.7}
 .boot{text-align:center;padding:90px 0 60px;color:var(--ink2)}
@@ -16,10 +16,16 @@ nav.old a{padding:12px 12px;color:var(--ink2);text-decoration:none;white-space:n
 nav.old a.on{color:var(--ink);box-shadow:inset 0 -2px 0 var(--ink)}
 section{padding:22px 0 8px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:12px 0}
+/* The welcome screen keeps its light cards in both themes, with the text pinned dark. */
 .card.lockdark{color:#251f21}
 .card.lockdark .sub,.card.lockdark small{color:#585254}
 .card.lockdark .btn{background:#251f21;color:#fff}
 .card.lockdark .btn.ghost{background:transparent;color:#251f21;border:1px solid #d9d6d7}
+/* Notification cards keep their tint in both themes: the colours come from the theme, so
+   the text follows it too instead of being pinned dark on a light card. */
+.card.nok{background:var(--okbg);border-color:var(--okbd)}
+.card.nbad{background:var(--badbg);border-color:var(--badbd)}
+.card.nask{background:var(--askbg);border-color:var(--askbd)}
 .facts{margin:10px 0}
 .facts div{display:flex;justify-content:space-between;gap:16px;padding:11px 0;border-bottom:1px solid var(--line)}
 .facts div span:first-child{color:var(--ink2)}

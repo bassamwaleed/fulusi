@@ -40,3 +40,27 @@ describe('charts carry numbers and an axis', () => {
     expect(html).toMatch(/20٪/);
   });
 });
+
+describe('notification cards in the dark theme', () => {
+  it('takes its tint from the theme instead of a light card with the text pinned dark', () => {
+    const code = src('core/render.js');
+    expect(code).toMatch(/class="card nok"/);
+    expect(code).toMatch(/class="card nbad"/);
+    expect(code).toMatch(/class="card nask"/);
+    expect(code).not.toMatch(/background:#fdf8ec/);
+    expect(code).not.toMatch(/background:#f2faf5/);
+  });
+
+  it('has a tint for each state in both themes', () => {
+    const c = css();
+    expect(c).toMatch(/:root\{[^}]*--okbg:#f2faf5;--okbd:#7bbf9a;--badbg:#fdf1f1;--badbd:#e0a0a0;--askbg:#fdf8ec/);
+    expect(c).toMatch(/:root\[data-theme=dark\]\{[^}]*--okbg:#1d2b25;--okbd:#4f7f6b;--badbg:#2b1f20;--badbd:#7c464a;--askbg:#2a2318/);
+    expect(c).toMatch(/\.card\.nok\{background:var\(--okbg\);border-color:var\(--okbd\)\}/);
+    expect(c).toMatch(/\.card\.nbad\{background:var\(--badbg\);border-color:var\(--badbd\)\}/);
+    expect(c).toMatch(/\.card\.nask\{background:var\(--askbg\);border-color:var\(--askbd\)\}/);
+  });
+
+  it('leaves the welcome screen cards as they were', () => {
+    expect(src('core/ui-shell.js')).toMatch(/class="card lockdark"/);
+  });
+});
