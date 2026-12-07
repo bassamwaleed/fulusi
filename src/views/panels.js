@@ -223,6 +223,16 @@ export function bindReqAdmin() {
 // "now" for a missing value, which would wreck every max(), so guard before using it.
 const msOf = (v) => (!v ? 0 : (typeof v.toMillis === 'function' ? v.toMillis() : (typeof v === 'number' ? v : (Date.parse(v) || 0))));
 
+// Entry count for one users doc. Accounts that went through the split migration have no e
+// array any more: they keep msum.main (a per-month summary with n = number of entries), so
+// the count comes from there. Reading users/{uid}/entries is not allowed for an admin.
+const movesOf = (u) => {
+  if (Array.isArray(u.e)) return u.e.length;
+  const ms = u['msum.main'] || (u.msum && u.msum.main);
+  if (ms && typeof ms === 'object') return Object.keys(ms).reduce((t, k) => t + (+(ms[k] && ms[k].n) || 0), 0);
+  return 0;
+};
+
 // One read-only row per account, joining users/{uid} with subs, life, presence and stats.
 // The lifetime flag that is really set lives in users/{uid}.lt; the newer life collection is
 // mostly empty, so the list starts from lt and adds whatever life has on top.
@@ -238,8 +248,10 @@ export function admAccounts() {
       act: Math.max(msOf(u.updatedAt), msOf(p.last), msOf(s.last), msOf(t.last)),
       email: String(l.email || s.email || u.email || ''),
       name: String(u.nm || u.name || l.name || ''),
-      entries: Array.isArray(u.e) ? u.e.length : 0,
+      entries: movesOf(u),
+      start: msOf(s.start),
       emig: u.emig === 1,
+      hasUser: U.has(id),
       by: String(l.by || ''), code: String(l.code || ''),
       plan: String(s.plan || ''),
     };
@@ -247,6 +259,8 @@ export function admAccounts() {
 }
 
 const admName = (a) => a.email || a.id.slice(0, 8);
+// Arabic count for entries: 1 => حركة واحدة, 2 => حركتين, 3-10 => حركات, else حركة.
+const nAr = (n) => (n === 1 ? 'حركة واحدة' : n === 2 ? 'حركتين' : n <= 10 ? n + ' حركات' : n.toLocaleString('en-US') + ' حركة');
 
 export function lifeSecHtml() {
   if (S.admSec !== 'life') return '';
@@ -268,19 +282,28 @@ export function lifeSecHtml() {
 export function usersSecHtml() {
   if (S.admSec !== 'users') return '';
   const uDocs = S.admX.users || [];
-  const all = admAccounts().sort((a, b) => b.act - a.act);
-  const entries = uDocs.reduce((t, u) => t + (Array.isArray(u.e) ? u.e.length : 0), 0);
-  const migrated = uDocs.filter((u) => u.emig === 1).length;
+  const all = admAccounts().sort((a, b) => (b.act - a.act) || (a.email || a.id).localeCompare(b.email || b.id));
+  const now = Date.now(), D = 864e5;
+  const inLast = (a, days) => a.act > 0 && now - a.act <= days * D;
+  const signedIn = (a, days) => a.start > 0 && now - a.start <= days * D;
+  const moves = uDocs.reduce((t, u) => t + movesOf(u), 0);
   const lifeN = all.filter((a) => a.lt > 0 || a.life).length;
-  const online = (S.admX.pres || []).filter((p) => { const m = msOf(p.last); return m && Date.now() - m < 660000; }).length;
+  const online = (S.admX.pres || []).filter((p) => { const m = msOf(p.last); return m && now - m < 660000; }).length;
   const q = S.admUQ.trim().toLowerCase();
-  const shown = (q ? all.filter((a) => (a.email + ' ' + a.name + ' ' + a.id).toLowerCase().includes(q)) : all).slice(0, 300);
+  const hit = q ? all.filter((a) => (a.email + ' ' + a.name + ' ' + a.id).toLowerCase().includes(q)) : all;
+  const per = 20, pages = Math.max(1, Math.ceil(hit.length / per));
+  const page = Math.min(Math.max(0, S.admUPage || 0), pages - 1);
+  const shown = hit.slice(page * per, page * per + per);
+  const day = (n) => n.toLocaleString('en-US');
+  const signed = (n) => all.filter((a) => signedIn(a, n)).length;
   return `<section><p class="eyebrow">الإدارة</p><h2>الحسابات</h2>
-  <div class="adm-st"><div><b>${all.length}</b><small>حساب</small></div><div><b>${entries.toLocaleString('en-US')}</b><small>حركة (مجموع e)</small></div><div><b>${lifeN}</b><small>مفعّل مدى الحياة</small></div><div><b>${online}</b><small>متصل دلوقتي</small></div></div>
-  ${!uDocs.length ? '<p class="sub bad" style="font-size:13px">قراءة مستندات المستخدمين مرفوضة من القواعد، فالأرقام والقايمة ناقصة.</p>' : ''}
-  ${migrated ? `<p class="sub" style="font-size:13px">${migrated} حساب مترحّل، حركاته بقت في مجموعة منفصلة فمش داخلة في مجموع e.</p>` : ''}
-  <label for="uq">دور بالإيميل أو الاسم أو رقم الحساب</label><input id="uq" type="text" dir="ltr" placeholder="name@example.com" value="${esc(S.admUQ)}">
-  <section><p class="eyebrow">كل الحسابات (${q ? shown.length + ' من ' + all.length : all.length})</p>${shown.map((a) => `<div class="adm-u"><div><b dir="ltr">${esc(admName(a))}</b>${a.name && a.email ? ' · ' + esc(a.name) : ''}${a.lt > 0 || a.life ? ' <span class="tag ok">مدى الحياة</span>' : ''}<small>${a.entries} حركة · آخر نشاط ${dfmt(a.act)}${a.emig ? ' · مترحّل' : ''}</small></div></div>`).join('') || '<p class="sub">مفيش حسابات لسه.</p>'}</section>
+  <div class="adm-st"><div><b>${all.length}</b><small>إجمالي الحسابات</small></div><div><b>${day(moves)}</b><small>إجمالي الحركات</small></div><div><b>${lifeN}</b><small>مفعّل مدى الحياة</small></div><div><b>${online}</b><small>متصل دلوقتي</small></div></div>
+  <div class="adm-st"><div><b>${all.filter((a) => inLast(a, 1)).length}</b><small>نشط آخر 24 ساعة</small></div><div><b>${all.filter((a) => inLast(a, 7)).length}</b><small>نشط آخر 7 أيام</small></div><div><b>${all.filter((a) => inLast(a, 30)).length}</b><small>نشط آخر 30 يوم</small></div><div><b dir="ltr">${signed(7)} / ${signed(30)}</b><small>تسجيلات 7 / 30 يوم</small></div></div>
+  ${!uDocs.length ? '<p class="sub bad" style="font-size:13px">مفيش مستندات مستخدمين مقروءة، فالأرقام والقايمة ناقصة.</p>' : ''}
+  <label for="uq">دور بالإيميل أو رقم الحساب</label><input id="uq" type="text" dir="ltr" placeholder="name@example.com" value="${esc(S.admUQ)}">
+  <p class="sub" style="font-size:13px;margin:6px 0 0">آخر نشاط = أحدث تاريخ مسجّل في بيانات الحساب. تاريخ التسجيل = بداية الاشتراك. عدد الحركات = طول قايمة الحركات، وللحسابات المترحّلة = مجموع ملخّص الشهور.</p>
+  <section><p class="eyebrow">${q ? 'نتيجة البحث (' + hit.length + ' من ' + all.length + ')' : 'كل الحسابات (' + all.length + ')'}</p>${shown.map((a) => `<div class="adm-u"><div><b dir="ltr">${esc(admName(a))}</b>${a.name && a.email ? ' · ' + esc(a.name) : ''}${a.lt > 0 || a.life ? ' <span class="tag ok">مدى الحياة</span>' : ''}<small>سجّل ${dfmt(a.start)} · ${a.lt > 0 ? 'مفعّل ' + dfmt(a.lt) : a.life ? 'مفعّل ' + dfmt(a.at) : 'مش مفعّل'}</small><small>${nAr(a.entries)} · آخر نشاط ${dfmt(a.act)}${a.emig ? ' · مترحّل' : ''}</small></div></div>`).join('') || '<p class="sub">مفيش حسابات لسه.</p>'}</section>
+  ${pages > 1 ? `<div class="srow2" style="margin-top:8px"><button class="btn ghost" type="button" data-upage="${page - 1}" ${page <= 0 ? 'disabled' : ''}>السابق</button><button class="btn ghost" type="button" data-upage="${page + 1}" ${page >= pages - 1 ? 'disabled' : ''}>التالي</button></div><p class="sub" style="text-align:center;font-size:13px;margin:6px 0 0">صفحة ${page + 1} من ${pages}</p>` : ''}
 </section>`;
 }
 
@@ -470,7 +493,8 @@ export function adminView() {
   $q('#aref').onclick = async () => { try { const sn = await getDocs(collection(S.db, 'subs')); S.allSubs = sn.docs.map((x) => ({ id: x.id, ...x.data() })); } catch (e) {} await admLoad(); render(); };
   document.querySelectorAll('[data-tpl]').forEach((b) => b.onclick = () => { const tp = tpls[+b.dataset.tpl]; $q('#btt').value = tp[1]; $q('#btb').value = tp[2]; });
   $q('#bq').oninput = () => { S.admQ = $q('#bq').value; render(); };
-  $q('#uq').oninput = () => { S.admUQ = $q('#uq').value; render(); };
+  $q('#uq').oninput = () => { S.admUQ = $q('#uq').value; S.admUPage = 0; render(); };
+  document.querySelectorAll('[data-upage]').forEach((b) => b.onclick = () => { S.admUPage = Math.max(0, +b.dataset.upage || 0); render(); });
   $q('#bsend').onclick = () => { const t = $q('#btt').value.trim(), m = $q('#btb').value.trim(), to = $q('#bto').value; if (!t || !m) { S.admMsg = 'اكتب العنوان والرسالة.'; return render(); } let targets = null, label = 'لكل المستخدمين؟'; if (to === 'seg:trial') { targets = rows.filter((x) => stTxt(x)[1] === 'tr').map((x) => x.id); label = 'لللي في التجربة (' + targets.length + ')؟'; } else if (to === 'seg:expired') { targets = rows.filter((x) => stTxt(x)[1] === 'bad').map((x) => x.id); label = 'لللي خلصت تجربتهم (' + targets.length + ')؟'; } else if (to === 'seg:active') { targets = rows.filter((x) => x.plan === 'active').map((x) => x.id); label = 'للمشتركين (' + targets.length + ')؟'; } else if (to !== 'all') { targets = [to]; label = 'للمستخدم ده؟'; } if (targets && !targets.length) { S.admMsg = 'الشريحة دي فاضية، مفيش حد فيها.'; return render(); } if (!confirm('تبعت الإشعار ' + label)) return; admDo(async () => { const list = targets || ['all']; for (const uid of list) { await setDoc(doc(collection(S.db, 'bc')), { t: t.slice(0, 60), b: m.slice(0, 160), to: uid, at: serverTimestamp(), done: 0 }); } admLog('إشعار يدوي', to === 'all' ? 'الكل' : (targets.length + ' مستخدم')); S.fastMsg = false; }, () => S.fastMsg ? '' : 'اتسجل، هيوصل مع أقرب دورة إرسال (لحد ساعتين) ✓'); };
   bindLifeAdmin();
   bindReqAdmin();
