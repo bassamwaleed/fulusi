@@ -230,7 +230,7 @@ export function homeView() {
   ${S.store.qk.length ? `<div class="chips qk">${S.store.qk.map((q) => `<button type="button" class="chip" data-qk="${q.i}">${ic(q.c)}<span>${esc(q.l)} · ${fmt(q.a)}</span></button>`).join('')}</div>` : ''}
   ${ntAsk()}
   <section><p class="eyebrow">${mname(S.THIS)}</p><h2>وضعك دلوقتي</h2>
-  <div class="facts"><div><span>إجمالي الدخل</span><b>${fmt(s.total)}</b></div><div><span>مصروف</span><b>${fmt(s.spent)}</b></div><div><span>ادخرته</span><b>${fmt(s.sv)}</b></div><div><span>المتبقي</span><b>${fmt(s.left)}</b></div><div><span>تصرف في اليوم (${left} يوم باقي)</span><b>${fmt(allow)}</b></div></div>
+  <div class="facts"><div><span>إجمالي الدخل</span><b>${fmt(s.total)}</b></div><div><span>مصروف</span><b>${fmt(s.spent)}</b></div><div><span>ادخرته</span><b>${fmt(s.sv)}</b></div><div><span>المتبقي</span><b>${fmt(s.left)}</b></div>${s.total > 0 ? `<div><span>تصرف في اليوم (${left} يوم باقي)</span><b>${fmt(allow)}</b></div>` : ''}</div>
   ${roHtml(s)}
   ${srcCardHtml()}
   ${s.left < 0 ? `<div class="warn"><b>الرصيد بالسالب</b><br>مصروفك وادخارك أكتر من المتاح (دخل الشهر + المرحّل) بـ ${fmt(-s.left)}.</div>` : ''}</section>
@@ -240,7 +240,7 @@ export function homeView() {
   ${due.length ? `<section><p class="eyebrow">أقساط مستحقة</p><h2>الشهر ده</h2>${due.map((x) => `<div class="dcard"><div class="dtop2"><b>${esc(x.p)}</b><div class="drem ${x.w === 'me' ? 'bad' : 'ok'}">${fmt(x.mo)}<small>القسط${x.dd ? ' · يوم ' + x.dd : ''}</small></div></div><div class="dtags"><span class="dtag w">${x.w === 'me' ? 'عليك' : 'ليك'}</span>${x.cg ? `<span class="dtag">${ic(x.cg)}${esc(dcatL(x.cg))}</span>` : ''}</div><button class="dpay" data-hpay="${x.i}" type="button">${x.w === 'me' ? 'سجّل دفعة' : 'سجّل استلام'}</button></div>`).join('')}</section>` : ''}
   ${recent.length ? `<section><p class="eyebrow">آخر حركاتك</p><h2>الأخيرة</h2><div class="dcard" style="padding:4px 14px">${recent.map((x) => `<div class="row"><div class="ri"><span class="ico">${ic(rowIc(x))}</span><div><b>${rowT(x)}</b><small>يوم ${x.d}</small></div></div><div style="text-align:end"><b class="${x.k === 'i' ? 'ok' : ''}">${x.k === 'i' ? '+' : '-'}${fmt(x.a)}</b><div class="hact"><button class="btn ghost" data-hedit="${x.i}" type="button">تعديل</button><button class="btn ghost" data-hdel="${x.i}" type="button">حذف</button></div></div></div>`).join('')}</div></section>` : ''}
   ${limCard()}
-  ${S.store.gl.length ? `<section><p class="eyebrow">أهدافك</p><h2>الادخار</h2><div class="card">${S.store.gl.map((g, ix) => goalBox(g, ix)).join('')}</div></section>` : ''}
+  ${S.store.gl.length ? `<section><p class="eyebrow">أهدافك</p><h2>الادخار</h2><div class="card">${S.store.gl.map((g, ix) => goalBox(g, ix)).join('')}</div></section>` : `<section><p class="eyebrow">أهدافك</p><h2>الادخار</h2><div class="card"><p class="sub" style="font-size:13px;margin:0 0 10px">حدّد هدف واحد صغير (موبايل، كورس، مصلحة)، وفلوسي يحسبلك تحوش كام في الشهر عشان توصله.</p><a class="btn sec" href="#settings" style="display:block;text-align:center;text-decoration:none;line-height:44px">أضف هدف</a></div></section>`}
   ${s.total > 0 && !budgetRows(S.THIS).length ? `<section><p class="eyebrow">الحدود المقترحة</p><h2>ضروريات ورغبات وادخار</h2>
   ${r(1, `ضروريات (${S.store.np}٪)`, `الحد ${fmt(need)}، صرفت ${fmt(s.bucket('need'))}`, fmt(need - s.bucket('need')), s.bucket('need') <= need)}
   ${r(2, `رغبات (${100 - S.store.np - S.store.sp}٪)`, `الحد ${fmt(want)}، صرفت ${fmt(s.bucket('want'))}`, fmt(want - s.bucket('want')), s.bucket('want') <= want)}

@@ -54,7 +54,7 @@ export function debtsView() {
   ${S.dAddOpen ? (S.dform.w === 'gm' ? gmAddForm() : `<div id="dform"><section>${FXH('إضافة دين أو قسط')}${dformFields()}</section></div>`) : ''}
   ${S.dform.w === 'gm' ? '' : cgBox}
   ${S.dform.w === 'gm' ? gmCards() : (list || empty)}
-  <section><div class="t2" data-intog="1" role="button" tabindex="0"><b>اللي متشارك معاك</b><span class="${S.inShares.length ? 'ok' : 'sub'}">${S.inShares.length ? S.inShares.length + ' حاجة · افتح' : 'عندك كود؟'}</span></div><small class="sub">${S.inOpen ? 'اقفل' : 'دخل بكود حد شاركه معاك، أو ابعت كود من أي بند فوق.'}</small></section>
+  <section><div class="t2" data-intog="1" role="button" tabindex="0"><b>اللي متشارك معاك</b><span class="${S.inShares.length ? 'ok' : 'sub'}">${S.inShares.length ? S.inShares.length + ' حاجة · افتح' : 'عندك كود؟'}</span></div><small class="sub">${S.inOpen ? 'اقفل' : 'دخل بكود حد شاركه معاك. الكود بتلاقيه في تفاصيل أي دين أو جمعية عند صاحبها.'}</small></section>
   ${S.inOpen ? inSharesHtml() : ''}`}${px ? sheetOf(px) : ''}`);
   bindGm();
   bindShare();
@@ -294,6 +294,6 @@ export function reportsView() {
   ${pts.length >= 2 ? `<section><p class="eyebrow">تراكمي</p><h2>مصروفك يوم بيوم</h2><div class="card">${lineSvg(pts, limit)}</div>${limit > 0 ? `<p class="sub" style="font-size:13px">الخط الأحمر هو حد المصروف بعد استقطاع هدف الادخار.</p>` : ''}</section>` : ''}
   ${parts.length ? `<section><p class="eyebrow">النسب الفعلية</p><h2>توزيع فلوسك</h2><div class="card"><div class="bar">${parts.map(([l, v, c]) => `<i style="width:${v / tot * 100}%;background:${c}"></i>`).join('')}</div><div class="legend">${parts.map(([l, v, c]) => `<span style="--c:${c}">${l} ${Math.round(v / tot * 100)}٪</span>`).join('')}</div></div></section>` : ''}
   ${cats.length ? `<section><p class="eyebrow">راح فين</p><h2>حسب التصنيف</h2><div class="card">${hbars(cats)}</div></section>` : ''}`}
-  ${months.length >= 2 ? `<section><p class="eyebrow">مقارنة</p><h2>الشهور</h2><div class="card">${hbars(months)}</div></section>` : ''}<section><button class="btn sec" id="shwk" type="button" style="width:100%;min-height:46px;border-radius:12px">شارك مصروفي الأسبوع</button></section>`);
+  ${months.length >= 2 ? `<section><p class="eyebrow">مقارنة</p><h2>الشهور</h2><div class="card">${hbars(months)}</div></section>` : ''}${s.outs.length ? '<section><button class="btn sec" id="shwk" type="button" style="width:100%;min-height:46px;border-radius:12px">شارك مصروفي الأسبوع</button></section>' : ''}`);
   bindMonth(); bindSeg(); { const sw = $('#shwk'); if (sw) sw.onclick = shareWeek; }
 }
