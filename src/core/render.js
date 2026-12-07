@@ -65,10 +65,10 @@ export function ntPushOut() {
 
 export function ntAgo(t) {
   const d = Date.now() - t, m = Math.floor(d / 60000), dt = new Date(t);
-  const hm = dt.toLocaleTimeString('ar-EG', { hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' });
+  const hm = dt.toLocaleTimeString('ar-EG-u-nu-latn', { hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' });
   let r;
   if (m < 1) r = 'الآن'; else if (m < 60) r = m === 1 ? 'منذ دقيقة' : m === 2 ? 'منذ دقيقتين' : m <= 10 ? 'منذ ' + m + ' دقايق' : 'منذ ' + m + ' دقيقة';
-  else { const h = Math.floor(m / 60); if (h < 24) r = h === 1 ? 'منذ ساعة' : h === 2 ? 'منذ ساعتين' : h <= 10 ? 'منذ ' + h + ' ساعات' : 'منذ ' + h + ' ساعة'; else { const dd = Math.floor(h / 24); r = dd === 1 ? 'أمس' : dd === 2 ? 'من يومين' : dd <= 10 ? 'منذ ' + dd + ' أيام' : dt.toLocaleDateString('ar-EG', { day: 'numeric', month: 'short', timeZone: 'Africa/Cairo' }); } }
+  else { const h = Math.floor(m / 60); if (h < 24) r = h === 1 ? 'منذ ساعة' : h === 2 ? 'منذ ساعتين' : h <= 10 ? 'منذ ' + h + ' ساعات' : 'منذ ' + h + ' ساعة'; else { const dd = Math.floor(h / 24); r = dd === 1 ? 'أمس' : dd === 2 ? 'من يومين' : dd <= 10 ? 'منذ ' + dd + ' أيام' : dt.toLocaleDateString('ar-EG-u-nu-latn', { day: 'numeric', month: 'short', timeZone: 'Africa/Cairo' }); } }
   return r + ' · ' + hm;
 }
 

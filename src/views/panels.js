@@ -44,7 +44,7 @@ export function settingsView() {
   <section class="ps p-inc"><p class="eyebrow">توزيع الدخل</p><h2>النسب</h2>
   <label for="np">ضروريات: <b id="npv">${S.store.np}٪</b></label><input id="np" type="range" min="30" max="70" value="${S.store.np}" style="width:100%">
   <label for="sp">ادخار: <b id="spv">${S.store.sp}٪</b></label><input id="sp" type="range" min="0" max="40" value="${S.store.sp}" style="width:100%">
-  <p class="sub" style="font-size:13px" id="wantv">الرغبات هي الباقي: ${100 - S.store.np - S.store.sp}٪. الافتراضي ٥٠ / ٣٠ / ٢٠.</p></section>
+  <p class="sub" style="font-size:13px" id="wantv">الرغبات هي الباقي: ${100 - S.store.np - S.store.sp}٪. الافتراضي 50 / 30 / 20.</p></section>
   <section class="ps p-inc"><p class="eyebrow">ترحيل الرصيد</p><h2>الفاضل أو الناقص بيتنقل للشهر اللي بعده</h2>
   <p class="sub" style="font-size:13px">لو شغّال، اللي فاضل من الشهور اللي فاتت (أو الناقص) بيتضاف على رصيد الشهر الحالي. مفيش بيانات بتتغير، ده حساب بس.</p>
   <select id="rosel" aria-label="ترحيل الرصيد"><option value="1" ${S.store.ro !== false ? 'selected' : ''}>شغّال</option><option value="0" ${S.store.ro === false ? 'selected' : ''}>موقوف</option></select></section>
@@ -446,7 +446,7 @@ export function adminView() {
 ` : ''}${S.admSec === 'stats' ? `<section><p class="eyebrow">إحصائيات</p><div class="adm-st"><div><b>${cnt.all}</b><small>الكل</small></div><div><b>${cnt.tr}</b><small>تجربة</small></div><div><b>${cnt.ok}</b><small>مشترك/مجاني</small></div><div><b>${cnt.bad}</b><small>منتهي</small></div></div>
   <div class="adm-st" style="margin-top:8px"><div><b>${online}</b><small>متصل دلوقتي</small></div><div><b>${devU}</b><small>مستخدم مفعّل الإشعارات</small></div><div><b>${devN}</b><small>جهاز مسجل</small></div><div><b>${S.admX.fb.length}</b><small>رسالة من المستخدمين</small></div></div>
   <button class="btn ghost" id="aref" type="button" style="margin-top:8px">تحديث البيانات</button></section>
-  <section><p class="eyebrow">آخر ١٤ يوم</p><h2>نمو المستخدمين</h2>${growth}
+  <section><p class="eyebrow">آخر 14 يوم</p><h2>نمو المستخدمين</h2>${growth}
   <p class="sub" style="font-size:13px">عدد التسجيلات الجديدة كل يوم.</p></section>
   <section><p class="eyebrow">رحلة المستخدم</p><h2>قمع التجربة</h2>${funnel}
   <p class="sub" style="font-size:13px">سجّلوا → في التجربة → كمّلوا بعدها أو خلصت.</p></section>

@@ -6,6 +6,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { lineSvg, hbars } from '../../src/core/reports.js';
+import { ntAgo } from '../../src/core/render.js';
 
 const src = (f) => fs.readFileSync(path.join(process.cwd(), 'src', f), 'utf8');
 const css = () => src('style.css');
@@ -62,5 +63,26 @@ describe('notification cards in the dark theme', () => {
 
   it('leaves the welcome screen cards as they were', () => {
     expect(src('core/ui-shell.js')).toMatch(/class="card lockdark"/);
+  });
+});
+
+describe('numbers keep one shape in a line', () => {
+  it('writes the notification time in the same digits as «منذ 5 دقايق»', () => {
+    expect(ntAgo(Date.now() - 5 * 60000)).toMatch(/^منذ 5 دقايق · \d{1,2}:\d{2}/);
+    expect(ntAgo(Date.now() - 40 * 86400000)).not.toMatch(/[٠-٩]/);
+  });
+
+  it('has no Arabic-Indic digits written by hand into a screen string', () => {
+    for (const f of ['core/render.js', 'views/panels.js', 'lib/gold.js', 'core/entries.js']) {
+      // The «شكل الأرقام» sample ١٢٣٤ is the one place that is meant to show them.
+      const text = src(f).split('\n').filter((l) => !l.includes('١٢٣٤')).join('\n');
+      expect(text, f + ' mixes digit shapes').not.toMatch(/[٠-٩]/);
+    }
+  });
+
+  it('says the defaults and the zakat share in Latin digits like the amounts beside them', () => {
+    expect(src('views/panels.js')).toContain('الافتراضي 50 / 30 / 20.');
+    expect(src('views/panels.js')).toContain('آخر 14 يوم');
+    expect(src('lib/gold.js')).toContain('(2.5٪ من قيمته بسعر النهارده)');
   });
 });
