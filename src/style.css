@@ -1,6 +1,6 @@
-:root{--ink:#251f21;--ink2:#585254;--ink3:#6f676a;--line:#eae9ea;--sand:#f4efec;--teal:#73a89a;--tealbg:#e3ece9;--red:#d33a45;--page:#fcfbfa;--card:#fff;--bd:#d9d6d7;--btn:#251f21;--btnt:#fff;color-scheme:light}
-:root[data-theme=dark]{--ink:#f1eeee;--ink2:#c3bcbd;--ink3:#8f8789;--line:#2f2a2c;--sand:#2b2527;--teal:#7fbbab;--tealbg:#27332f;--red:#ef6670;--page:#171314;--card:#211c1e;--bd:#3d3638;--btn:#f1eeee;--btnt:#171314;color-scheme:dark}
-@media(prefers-color-scheme:dark){:root[data-theme=auto]{--ink:#f1eeee;--ink2:#c3bcbd;--ink3:#8f8789;--line:#2f2a2c;--sand:#2b2527;--teal:#7fbbab;--tealbg:#27332f;--red:#ef6670;--page:#171314;--card:#211c1e;--bd:#3d3638;--btn:#f1eeee;--btnt:#171314;color-scheme:dark}}
+:root{--ink:#251f21;--ink2:#585254;--ink3:#6f676a;--line:#eae9ea;--sand:#f4efec;--teal:#73a89a;--tealbg:#e3ece9;--red:#d33a45;--page:#fcfbfa;--card:#fff;--bd:#d9d6d7;--bdin:#8f8789;--btn:#251f21;--btnt:#fff;color-scheme:light}
+:root[data-theme=dark]{--ink:#f1eeee;--ink2:#c3bcbd;--ink3:#8f8789;--line:#2f2a2c;--sand:#2b2527;--teal:#7fbbab;--tealbg:#27332f;--red:#ef6670;--page:#171314;--card:#211c1e;--bd:#3d3638;--bdin:#8a8285;--btn:#f1eeee;--btnt:#171314;color-scheme:dark}
+@media(prefers-color-scheme:dark){:root[data-theme=auto]{--ink:#f1eeee;--ink2:#c3bcbd;--ink3:#8f8789;--line:#2f2a2c;--sand:#2b2527;--teal:#7fbbab;--tealbg:#27332f;--red:#ef6670;--page:#171314;--card:#211c1e;--bd:#3d3638;--bdin:#8a8285;--btn:#f1eeee;--btnt:#171314;color-scheme:dark}}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--page);color:var(--ink);font-family:'Cairo','Segoe UI',Tahoma,sans-serif;font-size:15px;line-height:1.7}
 .boot{text-align:center;padding:90px 0 60px;color:var(--ink2)}
@@ -29,8 +29,8 @@ section{padding:22px 0 8px}
 .row small{display:block;color:var(--ink2)}
 .ok{color:var(--teald);font-weight:700}.bad{color:var(--red);font-weight:700}
 label{display:block;margin:12px 0 4px;color:var(--ink2);font-size:14px}
-input[type=text],input[type=email],input[type=password],input[type=number],input[type=tel],textarea,select{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--ink);min-height:44px}
-input:focus,textarea:focus,select:focus{outline:2px solid var(--teald);outline-offset:0}
+input[type=text],input[type=email],input[type=password],input[type=number],input[type=tel],textarea,select{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--bdin);border-radius:8px;background:var(--card);color:var(--ink);min-height:44px}
+input:focus,textarea:focus,select:focus{outline:2px solid var(--teald);outline-offset:2px}
 textarea{font:12px/18px monospace;direction:ltr;text-align:left}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{border:1px solid var(--bd);background:var(--card);color:var(--ink);border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer;min-height:44px}
@@ -39,7 +39,10 @@ textarea{font:12px/18px monospace;direction:ltr;text-align:left}
 .btn.sec{background:var(--card);color:var(--ink);border:1px solid var(--bd)}
 .btn.ghost{background:transparent;color:var(--ink2);padding:6px 10px;min-height:36px;margin:0}
 .btn:disabled{opacity:.5}
+input::placeholder,textarea::placeholder{color:var(--ink3);opacity:1}
 .msg{min-height:26px;margin:8px 0 0;color:var(--ink2)}
+/* an error is red even though .msg also sets a colour and comes later in the sheet */
+.msg.bad{color:var(--red)}
 .note{border-inline-start:3px solid var(--line);padding:4px 14px;margin:20px 0;color:var(--ink2)}
 .warn{background:var(--sand);border-radius:10px;padding:12px 14px;margin:12px 0}
 .bar{height:12px;border-radius:6px;background:var(--line);overflow:hidden;display:flex;margin:8px 0}
@@ -267,3 +270,10 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 .row .hact .btn{flex:none}
 .row .ri{min-width:0}
 .row .ri b{overflow-wrap:anywhere}
+
+/* Auth screen: the Arabic wordmark must not be tightened (the script is joined), the
+   footer links take the body ink instead of the browser default blue, and both the links
+   and the two small buttons get a 44px touch target without adding height to the page. */
+.auth2 h1{letter-spacing:0}
+.auth2 p.sub a{color:var(--ink2);text-decoration:underline;display:inline-block;padding:10px 3px;margin:-10px 0;min-height:44px;line-height:24px}
+.auth2 .link{min-height:44px;padding:10px 8px;display:inline-flex;align-items:center;justify-content:center}
