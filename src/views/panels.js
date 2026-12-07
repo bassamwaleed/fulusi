@@ -281,6 +281,7 @@ export function lifeSecHtml() {
 
 export function usersSecHtml() {
   if (S.admSec !== 'users') return '';
+  if (S.admUid) return accountDetailHtml();
   const uDocs = S.admX.users || [];
   const all = admAccounts().sort((a, b) => (b.act - a.act) || (a.email || a.id).localeCompare(b.email || b.id));
   const now = Date.now(), D = 864e5;
@@ -302,7 +303,7 @@ export function usersSecHtml() {
   ${!uDocs.length ? '<p class="sub bad" style="font-size:13px">مفيش مستندات مستخدمين مقروءة، فالأرقام والقايمة ناقصة.</p>' : ''}
   <label for="uq">دور بالإيميل أو رقم الحساب</label><input id="uq" type="text" dir="ltr" placeholder="name@example.com" value="${esc(S.admUQ)}">
   <p class="sub" style="font-size:13px;margin:6px 0 0">آخر نشاط = أحدث تاريخ مسجّل في بيانات الحساب. تاريخ التسجيل = بداية الاشتراك. عدد الحركات = طول قايمة الحركات، وللحسابات المترحّلة = مجموع ملخّص الشهور.</p>
-  <section><p class="eyebrow">${q ? 'نتيجة البحث (' + hit.length + ' من ' + all.length + ')' : 'كل الحسابات (' + all.length + ')'}</p>${shown.map((a) => `<div class="adm-u"><div><b dir="ltr">${esc(admName(a))}</b>${a.name && a.email ? ' · ' + esc(a.name) : ''}${a.lt > 0 || a.life ? ' <span class="tag ok">مدى الحياة</span>' : ''}<small>سجّل ${dfmt(a.start)} · ${a.lt > 0 ? 'مفعّل ' + dfmt(a.lt) : a.life ? 'مفعّل ' + dfmt(a.at) : 'مش مفعّل'}</small><small>${nAr(a.entries)} · آخر نشاط ${dfmt(a.act)}${a.emig ? ' · مترحّل' : ''}</small></div></div>`).join('') || '<p class="sub">مفيش حسابات لسه.</p>'}</section>
+  <section><p class="eyebrow">${q ? 'نتيجة البحث (' + hit.length + ' من ' + all.length + ')' : 'كل الحسابات (' + all.length + ')'}</p>${shown.map((a) => `<div class="adm-u" data-uacc="${a.id}"><div><b dir="ltr">${esc(admName(a))}</b>${a.name && a.email ? ' · ' + esc(a.name) : ''}${a.lt > 0 || a.life ? ' <span class="tag ok">مدى الحياة</span>' : ''}<small>سجّل ${dfmt(a.start)} · ${a.lt > 0 ? 'مفعّل ' + dfmt(a.lt) : a.life ? 'مفعّل ' + dfmt(a.at) : 'مش مفعّل'}</small><small>${nAr(a.entries)} · آخر نشاط ${dfmt(a.act)}${a.emig ? ' · مترحّل' : ''}</small></div></div>`).join('') || '<p class="sub">مفيش حسابات لسه.</p>'}</section>
   ${pages > 1 ? `<div class="srow2" style="margin-top:8px"><button class="btn ghost" type="button" data-upage="${page - 1}" ${page <= 0 ? 'disabled' : ''}>السابق</button><button class="btn ghost" type="button" data-upage="${page + 1}" ${page >= pages - 1 ? 'disabled' : ''}>التالي</button></div><p class="sub" style="text-align:center;font-size:13px;margin:6px 0 0">صفحة ${page + 1} من ${pages}</p>` : ''}
 </section>`;
 }
@@ -495,6 +496,8 @@ export function adminView() {
   $q('#bq').oninput = () => { S.admQ = $q('#bq').value; render(); };
   $q('#uq').oninput = () => { S.admUQ = $q('#uq').value; S.admUPage = 0; render(); };
   document.querySelectorAll('[data-upage]').forEach((b) => b.onclick = () => { S.admUPage = Math.max(0, +b.dataset.upage || 0); render(); });
+  document.querySelectorAll('[data-uacc]').forEach((b) => b.onclick = () => { S.admUid = b.dataset.uacc; render(); });
+  const ub = $q('[data-uback]'); if (ub) ub.onclick = () => { S.admUid = ''; render(); };
   $q('#bsend').onclick = () => { const t = $q('#btt').value.trim(), m = $q('#btb').value.trim(), to = $q('#bto').value; if (!t || !m) { S.admMsg = 'اكتب العنوان والرسالة.'; return render(); } let targets = null, label = 'لكل المستخدمين؟'; if (to === 'seg:trial') { targets = rows.filter((x) => stTxt(x)[1] === 'tr').map((x) => x.id); label = 'لللي في التجربة (' + targets.length + ')؟'; } else if (to === 'seg:expired') { targets = rows.filter((x) => stTxt(x)[1] === 'bad').map((x) => x.id); label = 'لللي خلصت تجربتهم (' + targets.length + ')؟'; } else if (to === 'seg:active') { targets = rows.filter((x) => x.plan === 'active').map((x) => x.id); label = 'للمشتركين (' + targets.length + ')؟'; } else if (to !== 'all') { targets = [to]; label = 'للمستخدم ده؟'; } if (targets && !targets.length) { S.admMsg = 'الشريحة دي فاضية، مفيش حد فيها.'; return render(); } if (!confirm('تبعت الإشعار ' + label)) return; admDo(async () => { const list = targets || ['all']; for (const uid of list) { await setDoc(doc(collection(S.db, 'bc')), { t: t.slice(0, 60), b: m.slice(0, 160), to: uid, at: serverTimestamp(), done: 0 }); } admLog('إشعار يدوي', to === 'all' ? 'الكل' : (targets.length + ' مستخدم')); S.fastMsg = false; }, () => S.fastMsg ? '' : 'اتسجل، هيوصل مع أقرب دورة إرسال (لحد ساعتين) ✓'); };
   bindLifeAdmin();
   bindReqAdmin();
@@ -512,4 +515,53 @@ export function adminView() {
     else if (confirm('توقف المستخدم ده؟')) admDo(() => { admLog('إيقاف مستخدم', em); return updateDoc(r, { plan: 'expired' }); }, 'اتوقف ✓');
   });
   document.querySelectorAll('[data-fd]').forEach((b) => b.onclick = () => { if (!confirm('تحذف الرسالة دي؟')) return; admDo(() => { admLog('حذف رسالة مستخدم'); return deleteDoc(doc(S.db, 'feedback', b.dataset.fd)); }, 'اتحذفت ✓'); });
+}
+
+// ---- account detail (read-only) -------------------------------------------------
+// The summary comes from the users doc the admin already reads: the entries array for
+// accounts that still keep it, and the per-month summary for accounts that were migrated.
+const dmy = (v) => { const p = String(v || '').split('-'); return p.length >= 3 ? String(p[2]).padStart(2, '0') + '/' + p[1] + '/' + p[0] : p.length === 2 ? p[1] + '/' + p[0] : '—'; };
+
+const eSum = (arr) => {
+  const t = { n: arr.length, inc: 0, out: 0, save: 0, first: '', last: '' };
+  arr.forEach((x) => { const a = +x.a || 0; if (x.k === 'i') t.inc += a; else if (x.c === 'save') t.save += a; else t.out += a; });
+  const ds = arr.map((x) => String(x.m || '') + '-' + String(x.d || 0).padStart(2, '0')).filter((v) => v.length > 4).sort();
+  if (ds.length) { t.first = ds[0]; t.last = ds[ds.length - 1]; }
+  return t;
+};
+
+const mSum = (u) => {
+  const ms = u['msum.main'] || (u.msum && u.msum.main) || {};
+  const keys = Object.keys(ms).sort();
+  const t = { n: 0, inc: 0, out: 0, save: 0, first: keys[0] || '', last: keys[keys.length - 1] || '' };
+  keys.forEach((k) => { const m = ms[k] || {}; t.n += +(m.n || 0); t.inc += +(m.i || 0); t.out += +(m.o || 0); t.save += +(m.s || 0); });
+  return t;
+};
+
+const entTitle = (x) => (x.k === 'i' ? 'دخل' : x.c === 'save' ? 'ادخار' : catLabel(x.c));
+const entRow = (x) => `<div class="adm-u"><div><b dir="ltr" style="text-align:right">${x.k === 'i' ? '+' : '−'}${fmt(+x.a || 0)}</b><small>${entTitle(x)}${x.n ? ' · ' + esc(x.n) : ''}</small><small>${dmy(String(x.m || '') + '-' + String(x.d || ''))}</small></div></div>`;
+
+export function accountDetailHtml() {
+  const a = admAccounts().find((x) => x.id === S.admUid);
+  if (!a) return '';
+  const u = (S.admX.users || []).find((x) => x.id === S.admUid) || {};
+  const hasE = Array.isArray(u.e);
+  const t = hasE ? eSum(u.e) : mSum(u);
+  const list = hasE ? u.e.slice().sort((x, y) => (+y.i || 0) - (+x.i || 0)).slice(0, 50) : [];
+  const shown = list.length;
+  const more = t.n > shown ? `<p class="sub" style="font-size:13px;margin:6px 0 0">فيه ${t.n.toLocaleString('en-US')} حركة، بتشوف آخر ${shown}.</p>` : '';
+  const body = hasE
+    ? (list.map(entRow).join('') || '<p class="sub">مفيش حركات.</p>') + more
+    : '<p class="sub" style="font-size:13px">حركات الحساب ده محفوظة في مستندات منفصلة، والأدمن مش مسموح له يقراها دلوقتي. الأرقام فوق من ملخّص الشهور اللي في مستند المستخدم.</p>';
+  return `<section>
+  <button class="btn ghost" type="button" data-uback="1" style="margin:0 0 10px">رجوع للحسابات</button>
+  <p class="eyebrow">الإدارة · حساب</p>
+  <h2 dir="ltr" style="text-align:right">${esc(admName(a))}</h2>
+  ${a.name ? `<p class="sub" style="margin:0 0 6px">${esc(a.name)}</p>` : ''}
+  <p class="sub" style="font-size:13px;margin:0 0 10px">${a.lt > 0 || a.life ? '<span class="tag ok">مدى الحياة</span> ' : ''}${a.plan ? '· الخطة: ' + esc(a.plan) : '· مفيش خطة'}${a.emig ? ' · مترحّل' : ''}${a.hasUser ? '' : ' · مفيش مستند'}</p>
+  <div class="adm-st"><div><b>${t.n.toLocaleString('en-US')}</b><small>عدد الحركات</small></div><div><b>${fmt(t.inc)}</b><small>إجمالي الدخل</small></div><div><b>${fmt(t.out)}</b><small>إجمالي المصروف</small></div><div><b>${fmt(t.save)}</b><small>إجمالي الادخار</small></div></div>
+  <p class="sub" style="font-size:13px;margin:8px 0 0">${hasE ? 'أول حركة ' + dmy(t.first) + ' · آخر حركة ' + dmy(t.last) : 'أول شهر ' + dmy(t.first) + ' · آخر شهر ' + dmy(t.last)}</p>
+  <p class="sub" style="font-size:13px;margin:4px 0 0">سجّل ${dfmt(a.start)} · آخر نشاط ${dfmt(a.act)}</p>
+  <section><p class="eyebrow">الحركات</p>${body}</section>
+</section>`;
 }

@@ -222,6 +222,7 @@ S.fastMsg = false;
 S.admQ = '';
 S.admUQ = '';
 S.admUPage = 0;
+S.admUid = '';
 
 S.admSec = '';
 
