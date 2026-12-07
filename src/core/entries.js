@@ -199,7 +199,7 @@ export function salaryView() {
   const st = $('#slstop'); if (st) st.onclick = () => { if (!confirm('توقف المرتب؟ تأكيدات الشهور اللي فاتت وحركاتها بتفضل زي ما هي.')) return; S.slmsg = 'اتوقف المرتب ✓'; save({ ...S.store, sal: null }); };
 }
 
-export const emptyCard = (t, d, btn) => `<div class="empty"><b>${esc(t)}</b><p>${esc(d)}</p><button class="btn" type="button" data-emp="add">${esc(btn)}</button></div>`;
+export const emptyCard = (t, d, btn) => `<div class="empty"><b>${esc(t)}</b><p>${esc(d)}</p>${btn ? `<button class="btn" type="button" data-emp="add">${esc(btn)}</button>` : ''}</div>`;
 
 // A quiet ask for notifications on the home screen. It only shows while the browser still
 // says "default", so enabling (or blocking) makes it disappear on its own.
@@ -226,7 +226,7 @@ export function homeView() {
   ${s.total > 0 ? `<div class="allow"><small>تقدر تصرف النهارده</small><b class="${allow > 0 ? '' : 'low'}">${fmt(allow)}</b>${allow > 0 ? '' : '<small class="lowt">وصلت لحد النهارده، خلّي الباقي للأيام الجاية</small>'}<small>صرفت النهارده ${fmt(todaySp)} · باقي ${left} يوم في الشهر</small>${res > 0 ? `<small>محجوز: ${fmt(res)}${rs.sv > 0 ? ' (فواتير وأقساط وثابت ' + fmt(rs.fx) + ' · ادخار ' + fmt(rs.sv) + ')' : ' للفواتير والأقساط والثابت القادم'}</small>` : ''}${free < 0 ? '<small class="bad">المتبقي مش كفاية للثابت والأقساط اللي جاية.</small>' : ''}</div>` : ''}
   ${offerHtml()}${adBannerHtml()}
   <form class="qline" id="qf" autocomplete="off"><input id="qin" type="text" placeholder="أو اكتب: صرفت 50 مواصلات" enterkeyhint="send">${SR ? `<button type="button" class="mic" id="qmic" aria-label="سجّل بصوتك">${ic('mic')}</button>` : ''}${smsOn() ? `<button type="button" class="mic" id="qsms" aria-label="الصق رسالة البنك" title="الصق رسالة البنك">${ic('clip')}</button>` : ''}<button type="submit" class="go">سجّل</button></form><p class="qhint" id="qmsg">اكتب أو اتكلم: «50 مواصلات» · أو دوس + تحت للتسجيل بالتفاصيل</p><div id="qprev"></div>
-  ${!S.store.e.length ? emptyCard('أول يوم في فلوسي', 'لسه مفيش حركات في المحفظة دي. سجّل أول مصروف أو دخل في ثانية.', 'سجّل أول حركة') : (s.spent === 0 ? emptyCard('مفيش مصاريف الشهر ده', 'الدخل متسجل، بس لسه مفيش مصروف. ابدأ بأول مصروف.', 'سجّل مصروف') : '')}
+  ${!S.store.e.length ? emptyCard('أول يوم في فلوسي', 'لسه مفيش حركات في المحفظة دي. اكتب أول مصروف أو دخل في الخانة اللي فوق، أو دوس + تحت.', '') : (s.spent === 0 ? emptyCard('مفيش مصاريف الشهر ده', 'الدخل متسجل، بس لسه مفيش مصروف. ابدأ بأول مصروف.', 'سجّل مصروف') : '')}
   ${S.store.qk.length ? `<div class="chips qk">${S.store.qk.map((q) => `<button type="button" class="chip" data-qk="${q.i}">${ic(q.c)}<span>${esc(q.l)} · ${fmt(q.a)}</span></button>`).join('')}</div>` : ''}
   ${ntAsk()}
   <section><p class="eyebrow">${mname(S.THIS)}</p><h2>وضعك دلوقتي</h2>

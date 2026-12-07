@@ -42,3 +42,15 @@ describe('empty report and shares', () => {
     expect(code).toMatch(/الكود بتلاقيه في تفاصيل أي دين أو جمعية/);
   });
 });
+
+describe('empty home: one way in', () => {
+  it('the empty card can render without a button, so the home keeps one action', () => {
+    const code = src('core/entries.js');
+    expect(code).toMatch(/export const emptyCard = \(t, d, btn\) => .*\$\{btn \? `<button/);
+    expect(code).toMatch(/لسه مفيش حركات في المحفظة دي\. اكتب أول مصروف أو دخل في الخانة اللي فوق/);
+  });
+  it('quick buttons explain how to add one instead of pointing at a missing control', () => {
+    const code = src('views/panels.js');
+    expect(code).toMatch(/احفظه كزر سريع» — وبعدها هتلاقيه هنا/);
+  });
+});
