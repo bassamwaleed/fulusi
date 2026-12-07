@@ -1,0 +1,44 @@
+// Part 3 (empty screens): a fresh account should not show numbers or buttons that
+// have nothing behind them — no daily allowance before there is income, no export
+// buttons on an empty month, no duplicated empty message, no weekly share without
+// data, and goals get a way in instead of a section that simply disappears.
+import { describe, it, expect } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const src = (f) => fs.readFileSync(path.join(process.cwd(), 'src', f), 'utf8');
+
+describe('empty home', () => {
+  it('hides «تصرف في اليوم» until there is income', () => {
+    const code = src('core/entries.js');
+    expect(code).toMatch(/\$\{s\.total > 0 \? `<div><span>تصرف في اليوم/);
+  });
+  it('shows an empty goals card with an add button instead of nothing', () => {
+    const code = src('core/entries.js');
+    expect(code).toMatch(/أهدافك<\/p><h2>الادخار<\/h2><div class="card"><p class="sub"/);
+    expect(code).toMatch(/href="#settings"[^>]*>أضف هدف</);
+  });
+});
+
+describe('empty month', () => {
+  it('does not repeat the empty message under the movement list', () => {
+    const code = src('core/reports.js');
+    expect(code).toMatch(/\$\{list\.length \? `<p class="sub" style="font-size:13px">/);
+  });
+  it('hides the PDF and CSV buttons when the month has no movements', () => {
+    const code = src('core/reports.js');
+    expect(code).toMatch(/class="noprint"\$\{S\.store\.e\.some\(\(x\) => x\.m === S\.viewMonth\) \? '' : ' hidden'\}/);
+  });
+});
+
+describe('empty report and shares', () => {
+  it('hides «شارك مصروفي الأسبوع» until the month has expenses', () => {
+    const code = src('views/lists.js');
+    expect(code).toMatch(/\$\{s\.outs\.length \? '<section><button class="btn sec" id="shwk"/);
+  });
+  it('does not tell the user to send a code from a section that is not there', () => {
+    const code = src('views/lists.js');
+    expect(code).not.toMatch(/ابعت كود من أي بند فوق/);
+    expect(code).toMatch(/الكود بتلاقيه في تفاصيل أي دين أو جمعية/);
+  });
+});
