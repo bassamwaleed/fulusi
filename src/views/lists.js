@@ -5,7 +5,8 @@ import { $, subOn, pfOn, featOk, openPro, clean, curName, awKey, refreshClock, a
 import { ic, dfld, srcPick, defSrc, save, toast, srcWarn, qsCreate, dpld, nid, stats, reservedNow, drawSheet, ensureSrcInit, srcBal, fmtS, FTYPE, srcTotal, applyRecurring, commit, budgetRows, goalSaved, goalNote } from '../core/actions.js';
 import { esc, fmt, num, digits, mkey, mname, bigAmt, roundNote, BIG_MSG } from '../lib/format.js';
 import { XH, FXH, render } from '../core/render.js';
-import { shell, chipsHtml, guessCat, monthPicker, bindMonth, shareWeek } from '../core/ui-shell.js';
+import { shell, chipsHtml, guessCat, monthPicker, bindMonth } from '../core/ui-shell.js';
+import { shareWeeklyReport } from '../core/weekly-card.js';
 import { DCSS } from '../lib/sheet-css.js';
 import { getDocs, query, collection, where, deleteDoc, doc, deleteUser } from '../firebase.js';
 import { shSel, wlMoney, hasData, doRestore, rbKey, switchW, logView, lineSvg, hbars, segHtml, bindSeg, monthReport, exportMonthCsv, exportAllCsv } from '../core/reports.js';
@@ -49,7 +50,7 @@ export function debtsView() {
   const px = S.payOpen !== null ? S.store.db.find((y) => y.i === S.payOpen) : null;
   if (dx) S.histOpen = dx.i;
   shell(`${DCSS}${dx ? detail(dx) : `<section><p class="eyebrow">اللي عليك واللي ليك</p><h2>الديون</h2>
-  <div class="facts"><div><span>باقي عليك</span><b class="bad">${fmt(sum(me))}</b></div><div><span>باقي ليك</span><b class="ok">${fmt(sum(th))}</b></div></div></section>
+  <div class="facts"><div><span>باقي عليك</span><b class="${sum(me) > 0 ? 'bad' : 'muted'}">${fmt(sum(me))}</b></div><div><span>باقي ليك</span><b class="${sum(th) > 0 ? 'ok' : 'muted'}">${fmt(sum(th))}</b></div></div></section>
   <section class="dtop">${chipsHtml('dw', [['me', 'عليّ'], ['them', 'ليّا'], ['gm', 'الجمعيات']], S.dform.w)}<button class="btn" id="dtogadd" type="button">${S.dAddOpen ? 'اقفل الإضافة' : '+ إضافة ' + (S.dform.w === 'gm' ? 'جمعية' : 'دين أو قسط')}</button></section>
   ${S.dAddOpen ? (S.dform.w === 'gm' ? gmAddForm() : `<div id="dform"><section>${FXH('إضافة دين أو قسط')}${dformFields()}</section></div>`) : ''}
   ${S.dform.w === 'gm' ? '' : cgBox}
@@ -294,6 +295,6 @@ export function reportsView() {
   ${pts.length >= 2 ? `<section><p class="eyebrow">تراكمي</p><h2>مصروفك يوم بيوم</h2><div class="card">${lineSvg(pts, limit)}</div>${limit > 0 ? `<p class="sub" style="font-size:13px">الخط الأحمر هو حد المصروف بعد استقطاع هدف الادخار.</p>` : ''}</section>` : ''}
   ${parts.length ? `<section><p class="eyebrow">النسب الفعلية</p><h2>توزيع فلوسك</h2><div class="card"><div class="bar">${parts.map(([l, v, c]) => `<i style="width:${v / tot * 100}%;background:${c}"></i>`).join('')}</div><div class="legend">${parts.map(([l, v, c]) => `<span style="--c:${c}">${l} ${Math.round(v / tot * 100)}٪</span>`).join('')}</div></div></section>` : ''}
   ${cats.length ? `<section><p class="eyebrow">راح فين</p><h2>حسب التصنيف</h2><div class="card">${hbars(cats)}</div></section>` : ''}`}
-  ${months.length >= 2 ? `<section><p class="eyebrow">مقارنة</p><h2>الشهور</h2><div class="card">${hbars(months)}</div></section>` : ''}${s.outs.length ? '<section><button class="btn sec" id="shwk" type="button" style="width:100%;min-height:46px;border-radius:12px">شارك مصروفي الأسبوع</button></section>' : ''}`);
-  bindMonth(); bindSeg(); { const sw = $('#shwk'); if (sw) sw.onclick = shareWeek; }
+  ${months.length >= 2 ? `<section><p class="eyebrow">مقارنة</p><h2>الشهور</h2><div class="card">${hbars(months)}</div></section>` : ''}${s.outs.length ? `<section><p class="eyebrow">جاهز للمشاركة</p><h2>تقرير الأسبوع</h2><p class="sub" style="font-size:13px">صورة فيها مصروف الأسبوع، أعلى تصنيف، أكبر يوم، والمقارنة بالأسبوع اللي فات. تبعتها على واتساب أو الستوري.</p><button class="btn" id="shrpt" type="button" style="width:100%;min-height:48px;border-radius:12px">شارك تقريرك</button></section>` : ''}`);
+  bindMonth(); bindSeg(); { const sw = $('#shrpt'); if (sw) sw.onclick = shareWeeklyReport; }
 }

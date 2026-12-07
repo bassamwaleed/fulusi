@@ -4,10 +4,12 @@ import { lkClose, LKCSS, lkKey, auth, LK, lkUnlock, lkGet, app, lkCheck, lkSetPi
 import { render, FXH, syncLayers } from './render.js';
 import { reauthenticateWithCredential, EmailAuthProvider, reauthenticateWithPopup, GoogleAuthProvider, getDoc, doc, getDocs, collection, setDoc, serverTimestamp, deleteField, getDocFromServer, updateDoc, runTransaction } from '../firebase.js';
 import { SR, syncShares, gmInfo, debtRem, ymd } from './entries.js';
+import { syncGlinks } from './gmlink.js';
 import { parseQuick, qPrev, loadVQ, loadVRules, guessCat, drawSheet0 } from './ui-shell.js';
 import { esc, fmt, digits, mname, num, bigAmt, roundNote, BIG_MSG } from '../lib/format.js';
 import { IC } from '../lib/icons.js';
 import { parseBankSms } from '../lib/sms.js';
+import { evHtml, bindEv } from './notify.js';
 export function lkPad(o) {
   lkClose(); S.lkPress = null;
   if (!document.getElementById('lkcss')) { const st = document.createElement('style'); st.id = 'lkcss'; st.textContent = LKCSS; document.head.appendChild(st); }
@@ -133,7 +135,7 @@ export function pushSection() {
   return `<section><p class="eyebrow">تنبيهات على جهازك</p><h2>الإشعارات</h2>
   <p class="sub" style="font-size:13px">بتوصلك حتى لو التطبيق مقفول. على الآيفون لازم تضيف التطبيق للشاشة الرئيسية الأول.</p>
   <div class="row"><div><b>${on ? 'شغالة على الجهاز ده' : 'مقفولة'}</b></div><button class="btn ${on ? 'ghost' : ''}" id="ptog" type="button">${on ? 'اقفلها' : 'فعّلها'}</button></div>
-  <p class="sub" style="font-size:13px">أنواع الإشعارات ومواعيدها بتتحدد من الإدارة.</p>
+  ${evHtml()}
   <p class="sub" style="font-size:13px">${esc(S.pushMsg)}</p>
   <button class="btn ghost" id="pdiagb" type="button">افحص الإشعارات</button>${S.pdiag.length ? '<ul class="sub" style="font-size:13px;line-height:1.9;padding-inline-start:18px">' + S.pdiag.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' : ''}</section>`;
 }
@@ -157,6 +159,7 @@ export async function runPdiag() {
 export function bindPush() {
   const pd = $('#pdiagb'); if (pd) pd.onclick = runPdiag;
   const b = $('#ptog'); if (b) b.onclick = () => { const on = !!myTok() && Notification.permission === 'granted'; if (on) pushOff(); else pushOn(); };
+  bindEv();
 }
 
 export async function admLoad() {
@@ -346,7 +349,7 @@ export async function commit(kinds) {
     if (offNow() || (e && (e.code === 'unavailable' || e.code === 'failed-precondition'))) S.offPending = true;
     if (!offNow() && e && e.code !== 'unavailable') logErr('commit', e);
   }
-  paintStatus(); syncShares(); return ok;
+  paintStatus(); syncShares(); syncGlinks(); return ok;
 }
 
 export function paintStatus() { const el = $('#status'); if (el) el.textContent = S.syncState; }
@@ -539,6 +542,12 @@ export const ARD = '٠١٢٣٤٥٦٧٨٩';
 
 export const toArD = (v) => String(v).replace(/[0-9]/g, (d) => ARD[+d]);
 
+// An email, a link and a code are Latin text: their digits stay Latin so they can be copied,
+// read out and matched as they are. Everything else on screen follows «شكل الأرقام».
+const ADDR = /@|:\/\/|www\./i;
+const codeTok = (tk) => /[A-Za-z]/.test(tk) && /[0-9]/.test(tk);
+export const arDigitsIn = (v) => (ADDR.test(v) ? String(v) : String(v).split(/(\s+)/).map((tk) => (codeTok(tk) ? tk : toArD(tk))).join(''));
+
 export function applyDigits() {
   if ((S.store && S.store.num || 'en') !== 'ar') return;
   if (S.digBusy) return; S.digBusy = true;
@@ -549,9 +558,9 @@ export function applyDigits() {
       const p = t.parentNode; if (!p) continue;
       const tg = p.nodeName; if (tg === 'SCRIPT' || tg === 'STYLE' || tg === 'TEXTAREA' || tg === 'INPUT') continue;
       if (p.closest && p.closest('[dir=ltr]')) continue;
-      if (/[0-9]/.test(t.nodeValue)) t.nodeValue = toArD(t.nodeValue);
+      if (/[0-9]/.test(t.nodeValue)) t.nodeValue = arDigitsIn(t.nodeValue);
     }
-    document.querySelectorAll('input[placeholder],textarea[placeholder]').forEach((el) => { const ph = el.getAttribute('placeholder'); if (ph && /[0-9]/.test(ph)) el.setAttribute('placeholder', toArD(ph)); });
+    document.querySelectorAll('input[placeholder],textarea[placeholder]').forEach((el) => { const ph = el.getAttribute('placeholder'); if (ph && /[0-9]/.test(ph)) el.setAttribute('placeholder', arDigitsIn(ph)); });
   } catch (e) {}
   S.digBusy = false;
 }
@@ -617,17 +626,17 @@ export const dOff = (k) => ymd(new Date(new Date().getFullYear(), new Date().get
 
 export const dfld = (iso) => (/^\d{4}-\d{2}-\d{2}$/.test(iso || '') ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4) : '');
 
-export const dpld = (txt) => { const m = String(txt || '').trim().match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/); if (!m) return null; const y0 = +m[3], y = y0 < 100 ? 2000 + y0 : y0, mo = +m[2], d = +m[1]; if (mo < 1 || mo > 12 || d < 1 || d > 31) return null; const dt = new Date(y, mo - 1, d); if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return null; return y + '-' + String(mo).padStart(2, '0') + '-' + String(d).padStart(2, '0'); };
+export const dpld = (txt) => { const m = digits(txt).trim().match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/); if (!m) return null; const y0 = +m[3], y = y0 < 100 ? 2000 + y0 : y0, mo = +m[2], d = +m[1]; if (mo < 1 || mo > 12 || d < 1 || d > 31) return null; const dt = new Date(y, mo - 1, d); if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return null; return y + '-' + String(mo).padStart(2, '0') + '-' + String(d).padStart(2, '0'); };
 
 export function incHtml() {
   const chips = (S.store.ic || []).map((i) => `<button type="button" class="chip ${S.sh.isrc === i.v ? 'on' : ''}" data-isrc="${i.v}">${esc(i.l)}</button>`).join('');
-  const box = S.sh.addi ? `<div class="subadd"><input id="inn" type="text" maxlength="20" autocomplete="off" placeholder="اسم المصدر (مثلا: حوافز)" value="${esc(S.sh.inn || '')}"><div class="srow2"><button class="btn" id="iadd" type="button">أضف المصدر</button><button class="btn ghost" id="icx" type="button">إلغاء</button></div></div>` : '';
-  return `<div class="subhead"><b>مصدر الدخل</b><small>اختياري</small></div><div class="chips">${chips}<button type="button" class="chip" id="newinc">+ مصدر جديد</button></div>${box}`;
+  const box = S.sh.addi ? `<div class="subadd"><input id="inn" type="text" maxlength="20" autocomplete="off" placeholder="اسم النوع (مثلا: حوافز)" value="${esc(S.sh.inn || '')}"><div class="srow2"><button class="btn" id="iadd" type="button">أضف النوع</button><button class="btn ghost" id="icx" type="button">إلغاء</button></div></div>` : '';
+  return `<div class="subhead"><b>نوع الدخل</b><small>اختياري</small></div><div class="chips">${chips}<button type="button" class="chip" id="newinc">+ نوع جديد</button></div>${box}`;
 }
 
 export function addIncSrc(name) {
-  const l = String(name || '').replace(/[<>&"'`]/g, '').trim().slice(0, 20); if (!l) return { ok: false, err: 'اكتب اسم المصدر.' };
-  if ((S.store.ic || []).some((i) => i.l === l)) return { ok: false, err: 'المصدر ده موجود.' };
+  const l = String(name || '').replace(/[<>&"'`]/g, '').trim().slice(0, 20); if (!l) return { ok: false, err: 'اكتب اسم النوع.' };
+  if ((S.store.ic || []).some((i) => i.l === l)) return { ok: false, err: 'النوع ده موجود.' };
   if ((S.store.ic || []).length >= 30) return { ok: false, err: 'وصلت الحد الأقصى.' };
   const v = 'ix' + ((S.store.ic || []).reduce((m, c) => Math.max(m, +c.v.slice(2) || 0), 0) + 1);
   return { ok: true, v, next: { ...S.store, ic: [...(S.store.ic || []), { v, l }] } };
@@ -644,7 +653,8 @@ export function addCustomCat(name, b) {
 export function mdHtml() {
   const cats = CATS.map((c) => `<button type="button" class="mdcat ${c.v === S.sh.cat ? 'on' : ''}" data-sc="${c.v}">${ic(c.v)}<span>${esc(c.l)}</span></button>`).join('') + '<button type="button" class="mdcat" id="newcat">' + ic('plus') + '<span>تصنيف جديد</span></button>';
   let det = '';
-  if (!S.sh.cat) det = '<div class="mdhint">اختار التصنيف اللي المصروف يتحسب عليه.</div>';
+  // The one line that asks for a category lives under the grid (#scatmsg), so this block stays empty.
+  if (!S.sh.cat) det = '';
   else if (S.sh.cat === 'save') det = '<div class="mdhint">ادخار بدون فروع. اختار الهدف تحت.</div>';
   else {
     const bs = subList(S.sh.cat);

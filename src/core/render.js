@@ -1,11 +1,12 @@
 // The render pipeline: renderBase and render, the install gate, the back-button layer stack, and the sheet close helpers.
 import { S } from '../state.js';
-import { ntSnoozeMap, ntSeen, ntGet, ntSet, ntSnooze } from './notify.js';
+import { ntSnoozeMap, ntSeen, ntGet, ntSet, ntSnooze, evDue, evOn, evHour, evDay } from './notify.js';
 import { TODAY, ymd, LOADER, LOADLINES, budgetView, salaryView, homeView } from './entries.js';
 import { fmt, esc } from '../lib/format.js';
 import { budgetRows, drawSheet, toast, applyTheme, commit, applyDigits, closeSheet, lkShow } from './actions.js';
 import { wlAvail, wlMoney } from './reports.js';
-import { shell, guessCat, authView, dropGuestData, maybeTour, drawSheet0, welcomeView } from './ui-shell.js';
+import { shell, guessCat, authView, dropGuestData, maybeTour, drawSheet0, welcomeView, partnerView } from './ui-shell.js';
+import { pendingAct, actSeen } from './partner.js';
 import { $, acc, app, syncCats, refreshClock, lifeOn, proView, lifeView, pushOn, pushOK, lkGet, welc, welcLocalSeen, welcOnce } from './config.js';
 export function ntAlerts() {
   const out = [], sn = ntSnoozeMap(), now = Date.now();
@@ -51,6 +52,9 @@ export function ntAlerts() {
     if (!it) continue;
     add({ id: 'mem-' + m.id, t: 'حد دخل على ' + String(it.n || it.p || 'بند'), b: String(m.e || m.n || 'عضو جديد'), act: 'mem', i: it.i });
   }
+  // The evening nudge lives here so it reaches the التنبيهات screen and the phone through
+  // the same path as every other alert, with the same "already shown" bookkeeping.
+  if (evDue(new Date(), S.store.e, evOn(), evHour())) add({ id: 'ev-' + evDay(new Date()), t: 'لسه ما سجلتش مصاريف النهارده', b: 'خد دقيقة وسجّلها قبل ما اليوم يخلص.', act: 'log', i: 0 });
   return out;
 }
 
@@ -82,7 +86,7 @@ function ntPermCard() {
     if (perm === 'granted') return '<div class="card nok"><b style="font-size:15px">التنبيهات مفعّلة ✓</b><p class="sub" style="font-size:13px;margin:6px 0 0">هنفتكرك بالأقساط، ونقولك لما تقدر تشتري حاجة من قايمتك.</p></div>';
     if (perm === 'denied') return '<div class="card nbad"><b style="font-size:15px">التنبيهات مقفولة من إعدادات المتصفح</b><p class="sub" style="font-size:13px;margin:6px 0 8px">المتصفح مش هيسألك تاني بعد الرفض، فتغيّرها بإيدك:</p><p class="sub" style="font-size:13px;margin:0 0 6px">أندرويد وكروم: دوس على القفل أو أيقونة الإعدادات جنب عنوان الموقع، اختار الإشعارات، واسمح. بعدها اعمل تحديث للصفحة.</p><p class="sub" style="font-size:13px;margin:0">آيفون: إعدادات الجهاز، الإشعارات، فلوسي (أو Safari)، اسمح.</p></div>';
     const busy = !!S.pushBusy;
-    return '<div class="card nask"><b style="font-size:15px">فعّل التنبيهات</b><p class="sub" style="font-size:13px;margin:6px 0 10px">عشان نفتكرك بالأقساط، ونقولك لما تقدر تشتري حاجة من قايمتك.</p><button class="btn" id="ntpush" type="button"' + (busy ? ' disabled' : '') + '>' + (busy ? 'بنسأل المتصفح...' : 'فعّل التنبيهات') + '</button></div>';
+    return '<div class="card nask"><b>فعّل التنبيهات</b><p class="sub">هنفتكرك بالأقساط ونقولك لما تقدر تشتري حاجة من قايمتك.</p><button class="btn" id="ntpush" type="button"' + (busy ? ' disabled' : '') + '>' + (busy ? 'بنسأل المتصفح...' : 'فعّل') + '</button></div>';
   } catch (e) { return ''; }
 }
 export function ntView() {
@@ -95,13 +99,14 @@ export function ntView() {
   al.forEach((a) => { if (!tsm[a.id]) { tsm[a.id] = Date.now(); tch = true; } });
   if (tch) { const ks = Object.keys(tsm); if (ks.length > 120) ks.sort((x, y) => tsm[x] - tsm[y]).slice(0, ks.length - 120).forEach((k) => delete tsm[k]); ntSet('ts', tsm); }
   shell(`<section><p class="eyebrow">من بياناتك على الجهاز</p><h2>التنبيهات</h2>
-  ${al.length ? al.map((a) => `<div class="card debt"><div class="t2"><b>${esc(a.t)}</b></div><small class="sub">${esc(a.b)}</small><small class="ntt">${ntAgo(tsm[a.id] || Date.now())}</small><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">${a.act === 'pay' ? `<button class="btn sec" data-ntpay="${a.i}" type="button">سجّل دفعة</button>` : ''}${a.act === 'buy' ? `<button class="btn sec" data-ntbuy="${a.i}" type="button">اشتريته</button>` : ''}${a.act === 'mem' ? `<button class="btn sec" data-ntmem="${a.i}" type="button">شوف اللي دخلوا</button>` : ''}<button class="btn ghost" data-ntsn="${a.id}" type="button">أجّله</button></div></div>`).join('')
+  ${al.length ? al.map((a) => `<div class="card debt"><div class="t2"><b>${esc(a.t)}</b></div><small class="sub">${esc(a.b)}</small><small class="ntt">${ntAgo(tsm[a.id] || Date.now())}</small><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">${a.act === 'pay' ? `<button class="btn sec" data-ntpay="${a.i}" type="button">سجّل دفعة</button>` : ''}${a.act === 'buy' ? `<button class="btn sec" data-ntbuy="${a.i}" type="button">اشتريته</button>` : ''}${a.act === 'mem' ? `<button class="btn sec" data-ntmem="${a.i}" type="button">شوف اللي دخلوا</button>` : ''}${a.act === 'log' ? `<button class="btn sec" data-ntlog="1" type="button">سجّل مصروف</button>` : ''}<button class="btn ghost" data-ntsn="${a.id}" type="button">أجّله</button></div></div>`).join('')
     : '<div class="warn"><b>مفيش تنبيهات دلوقتي</b><br>هنقولك قبل الأقساط، ولما تقدر تشتري حاجة من قايمتك، ولما حد يدخل على بند متشارك.</div>'}
   ${ntPermCard()}
   ${S.pushMsg ? '<p class="sub" style="font-size:13px;margin:8px 0 0">' + esc(S.pushMsg) + '</p>' : ''}
   <p class="sub" style="font-size:13px">بتتحسب من بياناتك، وبتوصلك كإشعار على الموبايل لو الإشعارات مسموحة.</p></section>`);
   document.querySelectorAll('[data-ntpay]').forEach((b) => b.onclick = () => { const id = +b.dataset.ntpay; location.hash = '#debts'; setTimeout(() => { S.dOpenId = id; S.payOpen = id; S.payKeep = null; S.qsAdd = null; render(); }, 80); });
   document.querySelectorAll('[data-ntmem]').forEach((b) => b.onclick = () => { const id = +b.dataset.ntmem; location.hash = '#debts'; setTimeout(() => { S.dOpenId = id; S.shOpen = 'db:' + id; render(); }, 80); });
+  document.querySelectorAll('[data-ntlog]').forEach((b) => b.onclick = () => { location.hash = '#home'; });
   document.querySelectorAll('[data-ntbuy]').forEach((b) => b.onclick = () => { const id = +b.dataset.ntbuy; const it = S.store.wl.find((x) => x.i === id); if (!it) return; S.sh = { kind: 'o', auto: true, cat: guessCat(it.n) || 'other', goal: 0, date: ymd(new Date()), amt: String(it.a), note: String(it.n || '').slice(0, 30), sub: 0, adding: false, nl: '', ng: '', wg: id }; drawSheet(); });
   document.querySelectorAll('[data-ntsn]').forEach((b) => b.onclick = () => { ntSnooze(b.dataset.ntsn, 3); toast('هنفكرك بعد 3 أيام'); render(); });
   // The browser only grants notification permission from a tap, so the ask lives on a button.
@@ -191,17 +196,21 @@ function renderBase() {
   // Account wall (manager's decision): the app opens on the sign-up screen and there is no
   // guest mode and no "كمّل من غير حساب" escape. Any trial data an older build left on this
   // device is deleted, never merged into the account, so a new account starts empty.
-  if (!S.user) { S.sh = null; drawSheet(); authView(); setTimeout(maybeTour, 0); return; }
+  if (!S.user) { S.sh = null; drawSheet(); authView(); return; }
   dropGuestData();
   if (!S.loaded) { if (!$('.boot')) app.innerHTML = LOADER(LOADLINES[Math.floor(Math.random() * LOADLINES.length)]); return; }
   if (S.user && (!S.cfgReady || !S.subReady)) { if (!$('.boot')) app.innerHTML = LOADER(LOADLINES[Math.floor(Math.random() * LOADLINES.length)]); armGatePaint(); return; }
   if (gateT) { clearTimeout(gateT); gateT = 0; }
   if (S.user && !lifeOn() && !S.store.ltSeen && !S.lifeShown && !welc.seen && !welcLocalSeen(S.user.uid)) { S.lifeShown = true; welcOnce(S.user.uid); S.mainStore = { ...S.mainStore, ltSeen: 1 }; if (S.aw === 'main') S.store = S.mainStore; commit(['main']); if (S.tab !== 'welcome') { location.hash = '#welcome'; return; } }
+  // A subscription that has just become active says so once, on the account itself.
+  { const act = pendingAct(); if (act) { actSeen(act.key); commit(['main']); if (S.tab !== 'partner') { location.hash = '#partner'; return; } } }
   if (S.tab === 'shared') { location.hash = '#debts'; return; }
   if (S.tab === 'setup:gm') { S.dform.w = 'gm'; location.hash = '#debts'; return; }
   if (S.tab === 'log') { S.rtab = 'moves'; location.hash = '#reports'; return; }
-  if (S.tab === 'welcome') welcomeView(); else if (S.tab === 'nt') ntView(); else if (S.tab === 'budget') budgetView(); else if (S.tab === 'debts') listView('debtsView'); else if (S.tab === 'wish') listView('wishView'); else if (S.tab === 'reports') listView('reportsView'); else if (S.tab === 'salary') salaryView(); else if (S.tab === 'wallets') listView('walletsView'); else if (S.tab === 'sources') listView('sourcesView'); else if (S.tab === 'pro') proView(); else if (S.tab === 'life') lifeView(); else if (S.tab === 'admin' && S.isAdm) panel('adminView'); else if (S.tab === 'feedback') panel('feedbackView'); else if (S.tab === 'settings' || S.tab.startsWith('setup')) panel('settingsView'); else homeView();
+  if (S.tab === 'welcome') welcomeView(); else if (S.tab === 'partner') partnerView(); else if (S.tab === 'nt') ntView(); else if (S.tab === 'budget') budgetView(); else if (S.tab === 'debts') listView('debtsView'); else if (S.tab === 'wish') listView('wishView'); else if (S.tab === 'reports') listView('reportsView'); else if (S.tab === 'salary') salaryView(); else if (S.tab === 'wallets') listView('walletsView'); else if (S.tab === 'sources') listView('sourcesView'); else if (S.tab === 'pro') proView(); else if (S.tab === 'life') lifeView(); else if (S.tab === 'admin' && S.isAdm) panel('adminView'); else if (S.tab === 'feedback') panel('feedbackView'); else if (S.tab === 'settings' || S.tab.startsWith('setup')) panel('settingsView'); else homeView();
   syncLayers();
+  // The tour is a first-run guide for a new account, not a wall in front of the sign-up screen.
+  if (S.user && !S.tourQueued) { S.tourQueued = 1; setTimeout(() => { try { maybeTour(); } catch (e) {} }, 500); }
   if (S.loaded && Date.now() - S.ntLast > 60000) { S.ntLast = Date.now(); ntPushOut(); }
   try { applyDigits(); } catch (e) {}
 }

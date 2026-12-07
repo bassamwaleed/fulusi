@@ -22,7 +22,9 @@ const BUDGET = {
   'src/core/entries.js': 3,
   // 6 after the ui-defects merge added the loader hold while config/subscription load
   'src/core/render.js': 6,
-  'src/core/ui-shell.js': 18,
+  'src/core/ui-shell.js': 17,
+  // the public جمعية page: fail() and paint(), both esc() everything they print
+  'src/gm.js': 2,
   'src/main.js': 2,
   'src/views/lists.js': 1,
   'src/views/panels.js': 1,

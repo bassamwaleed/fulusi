@@ -8,6 +8,7 @@ import { dparse, dcgOk, shClean, subShares, loadOwnShareData } from './entries.j
 import { shell, chipsHtml } from './ui-shell.js';
 import { dfmt } from './notify.js';
 import { GK, goldPricesHtml, zakatCalc, goldGrams } from '../lib/gold.js';
+import { partnerOn, badgeHtml } from './partner.js';
 export const firebaseConfig = {
   apiKey: 'AIzaSyApIW9dDX5_Udn39E0OvF5CCzUicT4dUtI',
   authDomain: (/\.vercel\.app$/.test(location.hostname) ? location.host : 'fulusi-bassam.firebaseapp.com'),
@@ -414,6 +415,8 @@ export function clean(p) {
   s.adU = Math.max(0, +p.adU || 0);
   s.adF = p.adF && typeof p.adF === 'object' && typeof p.adF.k === 'string' ? { k: String(p.adF.k), u: +p.adF.u || 0 } : null;
   s.lt = Math.max(0, +p.lt || 0); s.ltSeen = +p.ltSeen ? 1 : 0; s.ltc = typeof p.ltc === 'string' ? p.ltc.slice(0, 40) : '';
+  // the key of the subscription notice that was already shown on this account (partner.js)
+  s.subSeen = typeof p.subSeen === 'string' ? p.subSeen.slice(0, 40) : '';
   if (welc.seen) s.ltSeen = 1;
   s.qk = (Array.isArray(p.qk) ? p.qk : []).filter((x) => x && okc(x.c) && +x.a > 0).map((x) => ({ i: +x.i || 0, l: String(x.l || '').slice(0, 20), c: x.c, a: capM(x.a) }));
   const idfix = (arr) => { let mx = arr.reduce((m, x) => Math.max(m, x.i), 0); arr.forEach((x) => { if (!x.i) x.i = ++mx; }); };
@@ -465,7 +468,7 @@ export const FEATS = [['reports', 'التقارير المتقدمة', 'تحلي
 
 export function featAny() { if (S.pvAs === 'ad' && S.isAdm) return 'reports'; const f = S.mainStore.adF; return f && typeof f === 'object' && +f.u > Date.now() ? f.k : ''; }
 
-export const lifeOn = () => !!(S.store && S.store.lt > 0) || !!(S.mainStore && S.mainStore.lt > 0);
+export const lifeOn = () => partnerOn();
 
 export function featOk(k) {
   if (!subOn()) return true;
@@ -532,6 +535,15 @@ export function grantAdFeat(k) {
 
 export function proView() {
   const pm = digits(S.cfg && S.cfg.pm) || '50', py = digits(S.cfg && S.cfg.py) || '500', po = digits(S.cfg && S.cfg.po) || '25';
+  // A lifetime partner is not sold a subscription he already has: the page shows the seal and
+  // what is open on his account instead of the two prices and the buy button.
+  if (lifeOn() && !(S.pvAs && S.isAdm)) {
+    shell(`<section style="text-align:center;margin-top:6px"><div style="font-size:34px">👑</div><h2 style="margin:4px 0">فلوسي Pro</h2><p class="sub" style="line-height:1.9">${SUB_LINE}</p></section>
+    <div class="card" style="border-color:var(--okbd);background:var(--okbg)"><div class="pbc"><div>${badgeHtml('lg')}</div><div><b style="font-size:15px">أنت شريك نجاح في فلوسي</b><div class="sub" style="font-size:13px">كل المميزات مفتوحة على حسابك مدى الحياة — من غير دفع ومن غير إعلانات.</div></div></div></div>
+    <div class="card"><p class="eyebrow">المميزات المفتوحة على حسابك</p>${FEATS.filter(([k]) => pfOn(k)).map(([, l, d]) => `<div class="pbf"><i>✓</i><div>${esc(l)}<small>${esc(d)}</small></div></div>`).join('')}</div>
+    <a class="btn" href="#home" style="display:block;text-align:center;text-decoration:none">ارجع للرئيسية</a>`);
+    return;
+  }
   const a = acc();
   const isTrial2 = a.kind === 'trial' && a.left <= 2 && S.cfg && S.cfg.offer !== false;
   const wa = String((S.cfg && S.cfg.wa) || '').replace(/[^0-9]/g, '');
@@ -611,6 +623,9 @@ export function writeStats(u) {
 export function admLog(a, note) { try { setDoc(doc(collection(S.db, 'admlog')), { a: String(a).slice(0, 60), note: String(note || '').slice(0, 120), at: serverTimestamp() }).catch(() => {}); } catch (e) {} }
 
 export function subBar() {
+  // A partner has nothing left to buy, so no trial countdown and no "your plan runs out" pill
+  // sits above the seal.
+  if (lifeOn() && !(S.pvAs && S.isAdm)) return '';
   const a = acc(); if (!S.cfg || S.cfg.sub !== true) return '';
   if (!a.ok) { const f = featAny(); if (f) return `<div class="pill">«${FN[f]}» مفتوحة ليك النهارده بإعلان 🎬</div>`; }
   if (a.kind === 'trial') return `<div class="pill">تجربة مجانية: فاضل ${a.left} يوم</div>`;

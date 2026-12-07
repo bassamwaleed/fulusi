@@ -1,13 +1,14 @@
 // The reports screens and the CSV/PDF exports, the wallet switch, the log view, and the month report.
-import { S } from '../state.js';
+import { S, EMPTY } from '../state.js';
 import { isShV, debtRem, dcatL, debtPaid, nextLine, histHtml, dcPick, DTYPES, shBox, TODAY, catOk, dcats, DLEG, gmAddForm, dformFields, gmCards, inSharesHtml, bindGm, bindShare, loadInShares, loadOwnShareData, shItem, shMakeCode, payLink, dparse, dFormSnap, dFormRestore, dplan, autoEnd, dlab, ymd, emptyCard, isGmE, roHtml } from './entries.js';
 import { $, subOn, pfOn, featOk, openPro, clean, curName, awKey, refreshClock, acc, catLabel, CATS, subList, rowIc, hlQ, rowT, subOf, incSrc, PRESETS, teaserHtml, watchAd, auth, stopSubs, stopEnts } from './config.js';
 import { ic, dfld, srcPick, defSrc, save, toast, srcWarn, qsCreate, dpld, nid, stats, reservedNow, drawSheet, ensureSrcInit, srcBal, fmtS, FTYPE, srcTotal, applyRecurring, commit, budgetRows, goalSaved, goalNote } from './actions.js';
 import { esc, fmt, num, digits, mkey, mname, bigAmt, BIG_MSG } from '../lib/format.js';
-import { XH, FXH, render } from './render.js';
+import { XH, FXH, render, SIGNIN_FLAG } from './render.js';
 import { shell, chipsHtml, guessCat, monthPicker, bindMonth, shareWeek } from './ui-shell.js';
 import { DCSS } from '../lib/sheet-css.js';
-import { getDocs, query, collection, where, deleteDoc, doc, deleteUser } from '../firebase.js';export const shSel = () => { const b = document.querySelector('[data-shv].on'); return b ? b.dataset.shv === '1' : isShV(); };
+import { getDocs, query, collection, where, deleteDoc, doc, deleteUser, reauthenticateWithCredential, reauthenticateWithPopup, EmailAuthProvider, GoogleAuthProvider } from '../firebase.js';
+export const shSel = () => { const b = document.querySelector('[data-shv].on'); return b ? b.dataset.shv === '1' : isShV(); };
 
 export function wlMoney() { const s = stats(S.THIS); return s.left - reservedNow(); }
 
@@ -84,7 +85,10 @@ export function lineSvg(pts, limit) {
   // Axis numbers stay short enough to sit in the gutter: 900, 1.5 ألف.
   const ax = (v) => v >= 1000 ? String(Math.round(v / 100) / 10).replace(/\.0$/, '') + ' ألف' : String(Math.round(v));
   const grid = [0.5, 1].map((f) => { const y = Y(max * f); return `<line class="cg" x1="${L}" x2="${W - p}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke-dasharray="2 4"/><text x="${L - 6}" y="${(y - 4).toFixed(1)}" class="cl" font-size="11" text-anchor="end">${ax(max * f)}</text>`; }).join('');
-  const lim = limit > 0 ? `<line class="clm" x1="${L}" x2="${W - p}" y1="${Y(limit)}" y2="${Y(limit)}" stroke-dasharray="4 4"/><text x="${W - p}" y="${Y(limit) - 4}" class="clmt" font-size="13" text-anchor="end">الحد ${fmt(limit)}</text>` : '';
+  // The threshold label sits clear of its dashed line, with a halo of the card colour so the
+  // dashes never run through the letters.
+  const limY = Y(limit), limTY = limY - 9;
+  const lim = limit > 0 ? `<line class="clm" x1="${L}" x2="${W - p}" y1="${limY.toFixed(1)}" y2="${limY.toFixed(1)}" stroke-dasharray="4 4"/><text x="${W - p}" y="${limTY.toFixed(1)}" class="clmt" font-size="12" text-anchor="end">الحد ${fmt(limit)}</text>` : '';
   // A tick under every few days, on the same line as the two end labels.
   const step = Math.max(1, Math.ceil(pts.length / 5));
   const ticks = pts.map((q, i) => i).filter((i) => i > 0 && i < pts.length - 1 && i % step === 0)
@@ -93,7 +97,7 @@ export function lineSvg(pts, limit) {
 }
 
 // Each bar carries its amount and its share of the whole, so the length is a number too.
-export const hbars = (rows) => { const mx = Math.max(...rows.map((r) => r.v), 1), tot = rows.reduce((t, r) => t + r.v, 0); return rows.map((r) => `<div class="hb"><div class="t"><span>${esc(r.l)}</span><b>${fmt(r.v)}${tot > 0 ? ' <small class="hbp">' + Math.round(r.v / tot * 100) + '٪</small>' : ''}</b></div><div class="b"><i style="width:${Math.max(3, r.v / mx * 100)}%"></i></div></div>`).join(''); };
+export const hbars = (rows) => { const mx = Math.max(...rows.map((r) => r.v), 1), tot = rows.reduce((t, r) => t + r.v, 0); return rows.map((r) => `<div class="hb"><div class="t"><span>${esc(r.l)}</span><b>${fmt(r.v)}${tot > 0 ? '<small class="hbp">' + Math.round(r.v / tot * 100) + '٪</small>' : ''}</b></div><div class="b"><i style="width:${Math.max(3, r.v / mx * 100)}%"></i></div></div>`).join(''); };
 
 export const segHtml = () => `<div class="seg" style="margin-top:14px">${[['moves', 'الحركات'], ['charts', 'الرسوم'], ['month', 'تقرير الشهر']].map(([v, l]) => `<button type="button" class="${S.rtab === v ? 'on' : ''}" data-rt="${v}">${l}</button>`).join('')}</div>`;
 
@@ -171,18 +175,67 @@ export function monthReport() {
   <div class="noprint"${S.store.e.some((x) => x.m === S.viewMonth) ? '' : ' hidden'}><button class="btn" id="pdf" type="button">${ic('print')} حفظ كـ PDF / طباعة</button><button class="btn sec" id="csv" type="button">تحميل الشهر Excel (CSV)</button><button class="btn sec" id="csvall" type="button">تحميل كل الأشهر Excel (CSV)</button><p class="sub" style="font-size:13px">هيفتح نافذة الطباعة، اختار «حفظ كـ PDF». ملف Excel بينزل بكل حركات الشهر.</p></div></div>`;
 }
 
+// Deleting an account is two steps in a fixed order. The old order erased every document first
+// and only then asked the Auth service to delete the account; that call refuses an old session
+// ("auth/requires-recent-login"), so the account stayed and all its data was gone. Now the Auth
+// account is proved deletable first (a fresh sign-in with the password, or the Google popup),
+// and nothing is erased until that succeeds.
+export const DEL_WORD = 'احذف';
+
+export const authUser = () => (auth && auth.currentUser) || S.user || null;
+
+export const accProv = () => {
+  const u = authUser() || S.user || {};
+  const ids = ((u && u.providerData) || []).map((p) => p.providerId);
+  if (ids.includes('password')) return 'password';
+  if (ids.includes('google.com')) return 'google';
+  return (u && u.email) ? 'password' : 'google';
+};
+
+// Every message here says the same second sentence, because in every one of these cases the
+// user's data is untouched: the delete stopped before it touched anything.
+export const delErr = (e) => {
+  const c = (e && (e.code || e.message)) || '';
+  if (/wrong-password|invalid-credential|invalid-login|user-mismatch|credential-too-old/.test(c)) return 'الباسورد غلط. ممسحناش أي حاجة.';
+  if (/too-many/.test(c)) return 'محاولات كتير، استنى شوية وجرّب تاني. ممسحناش أي حاجة.';
+  if (/popup-closed|cancelled-popup|popup-blocked/.test(c)) return 'قفلت نافذة جوجل قبل التأكيد. ممسحناش أي حاجة.';
+  if (/network|offline|unavailable|timeout/.test(c)) return 'النت مش مظبوط. ممسحناش أي حاجة، جرّب تاني.';
+  return 'مقدرناش نتأكد إنه حسابك' + (c ? ' (' + c + ')' : '') + '. ممسحناش أي حاجة.';
+};
+
 export function accDelHtml() {
-  const s = S.adel.s;
+  const s = S.adel.s, em = (S.user && S.user.email) || '', busy = !!S.adel.busy;
+  const pwRow = accProv() === 'password'
+    ? `<label for="adelpw">باسورد حسابك (للتأكيد)</label><input id="adelpw" type="password" dir="ltr" autocomplete="current-password"${busy ? ' disabled' : ''}>`
+    : `<p class="sub" style="font-size:13px">هنفتحلك نافذة جوجل مرة واحدة تتأكد منها إنه حسابك، وبعدها نمسح كل حاجة.</p>`;
   return `<section class="adel"><p class="eyebrow">حسابك</p><h2>حذف الحساب</h2>` + (s === 0
     ? `<p class="sub" style="font-size:13px">بيمسح حسابك وبيانات محفظتك من فلوسي نهائياً.</p><button class="btn ghost" id="adel0" type="button">حذف حسابي نهائياً</button>`
-    : `<div class="warn"><b>تحذف حسابك ${esc((S.user && S.user.email) || '')} نهائياً؟</b><br>هيتمسح الحساب وكل المحافظ والحركات والديون والجمعيات والأهداف، ومش هتقدر ترجّعهم. لو محتاج بياناتك، خد نسخة احتياطية الأول.<label for="adelc">اكتب كلمة «احذف» للتأكيد</label><input id="adelc" type="text" autocomplete="off"><div class="srow2"><button class="btn" id="adel2" type="button" style="background:#b3402f;color:#fff" ${S.adel.busy ? 'disabled' : ''}>احذف حسابي نهائياً</button><button class="btn ghost" id="adelx" type="button" ${S.adel.busy ? 'disabled' : ''}>لأ، ارجع</button></div></div>`) + `<p class="msg">${esc(S.adel.msg)}</p></section>`;
+    : `<div class="warn"><b>تحذف حسابك ${em ? '<bdi dir="ltr">' + esc(em) + '</bdi>' : ''} نهائياً؟</b><br>هيتمسح الحساب وكل المحافظ والحركات والديون والجمعيات والأهداف، ومش هتقدر ترجّعهم. لو محتاج بياناتك، خد نسخة احتياطية الأول.<label for="adelc">اكتب كلمة «احذف» للتأكيد</label><input id="adelc" type="text" autocomplete="off"${busy ? ' disabled' : ''}>${pwRow}<div class="srow2"><button class="btn" id="adel2" type="button" style="background:#b3402f;color:#fff"${busy ? ' disabled' : ''}>${busy ? 'بنتأكد ونمسح...' : 'احذف حسابي نهائياً'}</button><button class="btn ghost" id="adelx" type="button"${busy ? ' disabled' : ''}>لأ، ارجع</button></div></div>`) + `<p class="msg bad" id="adelmsg" role="status" aria-live="polite">${esc(S.adel.msg)}</p></section>`;
 }
 
-export async function doAccDel() {
-  const u = auth.currentUser; if (!u || S.adel.busy) return;
+export async function doAccDel(pw) {
+  if (S.adel.busy) return;
+  const u = authUser();
+  // Paint the line straight into the section as well as through render, so the reason is on
+  // screen even if the repaint is slow or the view is mid-scroll.
+  const say = (m, busy) => {
+    S.adel = { s: 1, msg: m, busy: !!busy };
+    try { const el = $('#adelmsg'); if (el) el.textContent = m; } catch (e) {}
+    try { render(); } catch (e) {}
+  };
+  if (!u) return say('مش لاقي حساب مسجّل على الجهاز. سجّل دخول وجرّب تاني.', false);
+  const prov = accProv(), pass = String(pw || '');
+  if (prov === 'password' && !pass) return say('اكتب باسورد حسابك الأول.', false);
   const aw2 = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms || 12000))]);
-  S.adel.busy = true; S.adel.msg = 'بنحذف حسابك...'; render();
+  say('بنتأكد من حسابك...', true);
+  // Step 1: prove the Auth account itself can be deleted. Nothing is erased before this answers.
+  try {
+    if (prov === 'password') await aw2(reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, pass)), 20000);
+    else await aw2(reauthenticateWithPopup(u, new GoogleAuthProvider()), 90000);
+  } catch (e) { return say(delErr(e), false); }
   const uid = u.uid;
+  // Step 2: erase the data. If this stops, the account stays whole and can be tried again.
+  say('بنحذف بياناتك...', true);
   try {
     try { if (S.unsub) { S.unsub(); S.unsub = null; } } catch (e) {}
     try { stopSubs(); } catch (e) {}
@@ -190,24 +243,28 @@ export async function doAccDel() {
     try { stopEnts(); const es = await aw2(getDocs(collection(S.db, 'users', uid, 'entries'))); for (const d of es.docs) await aw2(deleteDoc(d.ref)); } catch (e) {}
     await aw2(deleteDoc(doc(S.db, 'users', uid)), 15000);
     for (const c of ['push', 'subs', 'stats', 'presence']) { try { await aw2(deleteDoc(doc(S.db, c, uid))); } catch (e) {} }
-    try { Object.keys(localStorage).filter((k) => k.includes(uid)).forEach((k) => localStorage.removeItem(k)); localStorage.removeItem('fulusi.pt'); } catch (e) {}
-    await aw2(deleteUser(u), 15000);
-    S.adel = { s: 0, msg: '', busy: false };
-    try { toast('اتمسح حسابك نهائياً ✓'); } catch (e) {}
-    try { S.tab = 'home'; location.hash = '#home'; } catch (e) {}
-    try { render(); } catch (e) {}
-  } catch (e) {
-    S.adel.busy = false; S.adel.s = 1;
-    const cd = (e && e.code) || '';
-    S.adel.msg = cd === 'auth/requires-recent-login' ? 'لأمانك لازم تسجل دخول من جديد الأول: اضغط خروج وادخل تاني وجرّب.'
-      : (cd ? 'مقدرناش نحذف الحساب (' + cd + '). جرّب تاني.' : 'مقدرناش نكمّل الحذف دلوقتي. اتأكد من النت وجرّب تاني.');
-    try { render(); } catch (e2) {}
-  }
+  } catch (e) { return say('مقدرناش نمسح بياناتك، فالحساب لسه زي ما هو. جرّب تاني.', false); }
+  // Step 3: the Auth account itself, now that it is known to be deletable.
+  try { await aw2(deleteUser(u), 20000); }
+  catch (e) { return say('الحساب لسه موجود، لكن بياناتك اتمسحت. اضغط «احذف حسابي نهائياً» تاني عشان نكمّل مسح الحساب.', false); }
+  try { Object.keys(localStorage).filter((k) => k.includes(uid)).forEach((k) => localStorage.removeItem(k)); localStorage.removeItem('fulusi.pt'); } catch (e) {}
+  S.adel = { s: 0, msg: '', busy: false };
+  S.store = S.mainStore = EMPTY(); S.wl = { n: 'محفظتي', x: [] }; S.aw = 'main';
+  try { S.authMode = 'in'; S.authWanted = true; S.authErr = ''; S.guest = false; localStorage.setItem(SIGNIN_FLAG, '1'); } catch (e) {}
+  try { toast('اتمسح حسابك نهائياً ✓'); } catch (e) {}
+  try { render(); } catch (e) {}
+  // The Auth listener paints the sign-in screen; this makes it a clean load even if it doesn't.
+  try { location.replace('./'); } catch (e) {}
 }
 
 export function bindAccDel() {
   const b0 = $('#adel0'), b2 = $('#adel2'), bx = $('#adelx');
   if (b0) b0.onclick = () => { S.adel = { s: 1, msg: '', busy: false }; render(); };
-  if (bx) bx.onclick = () => { S.adel = { s: 0, msg: '', busy: false }; render(); };
-  if (b2) b2.onclick = () => { if (($('#adelc').value || '').trim() !== 'احذف') { S.adel.msg = 'اكتب كلمة «احذف» الأول.'; const m = document.querySelector('.adel .msg'); if (m) m.textContent = S.adel.msg; return; } doAccDel(); };
+  if (bx) bx.onclick = () => { if (S.adel.busy) return; S.adel = { s: 0, msg: '', busy: false }; render(); };
+  if ($('#adelpw')) $('#adelpw').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); if (b2) b2.click(); } };
+  if (b2) b2.onclick = () => {
+    if (S.adel.busy) return;
+    if (($('#adelc').value || '').trim() !== DEL_WORD) { S.adel.msg = 'اكتب كلمة «احذف» الأول.'; const m = $('#adelmsg'); if (m) m.textContent = S.adel.msg; return; }
+    doAccDel($('#adelpw') ? $('#adelpw').value : '');
+  };
 }

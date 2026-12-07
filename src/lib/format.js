@@ -2,9 +2,14 @@
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-export const ntok = (s) => (s.charCodeAt(0) === 45 ? '\u2066' + s + '\u2069' : s);
+// Plain text: a leading minus already reads right in an RTL line, and isolating the
+// number pushed the currency to the other side of negatives only.
+export const ntok = (s) => s;
 
 export const fmt = (n) => ntok(Math.round(n).toLocaleString('en-US')) + ' ج';
+
+// Display only: the same number, in the digits the rest of the app shows.
+export const arNum = (s) => String(s).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d]);
 
 export const digits = (s) => String(s).replace(/[٠-٩]/g, (c) => '٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[٫,]/g, '.');
 
@@ -28,4 +33,4 @@ export const roundNote = (s) => { const v = parseAmt(s); return v > 0 && Math.ro
 
 export const mkey = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
 
-export const mname = (m) => new Date(m + '-01T12:00:00').toLocaleDateString('ar-EG-u-nu-latn', { month: 'long', year: 'numeric' });
+export const mname = (m) => new Date(m + '-01T12:00:00').toLocaleDateString('ar-EG', { month: 'long', year: 'numeric' });

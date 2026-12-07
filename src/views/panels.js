@@ -5,11 +5,13 @@ import { fmt, esc, num, digits, mkey, bigAmt, roundNote, BIG_MSG } from '../lib/
 import { gFmt, goldGrams, zakatCalc } from '../lib/gold.js';
 import { $, CATS, bOf, acc, subList, catLabel, goldHtml, lifeOn, curName, loadGold, goldTick, subOn, featOk, pfOn, openPro, clean, DAY, tms, admLog, fb, PRESETS, app, SUB_LINE } from '../core/config.js';
 import { shell, chipsHtml, nrm, loadVRules } from '../core/ui-shell.js';
+import { partnerOn, badgeHtml } from '../core/partner.js';
 import { accDelHtml, bindAccDel, rbKey } from '../core/reports.js';
 import { dfmt } from '../core/notify.js';
-import { VER, LR } from '../core/entries.js';
+import { VER, LR, dlab } from '../core/entries.js';
 import { effIOS, installedMode, iosTipHidden, GCSS, render } from '../core/render.js';
-import { setDoc, doc, collection, serverTimestamp, getDocs, deleteDoc, updateDoc } from '../firebase.js';
+import { setDoc, doc, collection, serverTimestamp, getDocs, getDoc, deleteDoc, updateDoc } from '../firebase.js';
+import { userDetail } from '../core/admin-user.js';
 
 export function settingsView() {
   checkAdmin();
@@ -82,7 +84,7 @@ export function settingsView() {
   ${S.store.qk.length ? S.store.qk.map((q) => `<div class="row"><div><b>${esc(q.l)} · ${fmt(q.a)}</b><small>${catLabel(q.c)}</small></div><button class="btn ghost" data-qkdel="${q.i}" type="button">حذف</button></div>`).join('') : '<p class="sub" style="font-size:13px">لسه مفيش أزرار. من الرئيسية سجّل مصروف، وفي شاشة التأكيد دوس «احفظه كزر سريع» — وبعدها هتلاقيه هنا جاهز بضغطة.</p>'}</section>
   <div class="ps m">${pushSection()}</div>
   ${lockHtml()}<section class="ps m"><p class="eyebrow">الخصوصية بصراحة</p><h2>بياناتك فين</h2><p class="sub" style="font-size:13px">بياناتك متخزنة على Firebase عشان تتزامن بين أجهزتك، ومفيش تشفير من الطرف للطرف (end-to-end). قفل التطبيق (PIN) بيحمي واجهة التطبيق على جهازك بس، ومش بيشفّر البيانات نفسها.</p><a class="btn sec" href="privacy.html" style="display:block;text-align:center;text-decoration:none">اقرأ سياسة الخصوصية</a></section>
-  <section class="ps m"><p class="eyebrow">اشتراكك</p><h2>${lifeOn() ? 'مدى الحياة ✓' : 'فلوسي Pro'}</h2><p class="sub" style="font-size:13px;line-height:1.9">${SUB_LINE}</p>${lifeOn() ? '' : '<a class="btn" href="#life" style="display:block;text-align:center;text-decoration:none">فعّل مدى الحياة</a>'}</section>
+  <section class="ps m"><p class="eyebrow">اشتراكك</p><h2>${lifeOn() ? 'مدى الحياة ✓' : 'فلوسي Pro'}</h2>${partnerOn() ? `<div style="margin:2px 0 8px">${badgeHtml('md')}</div>` : ''}<p class="sub" style="font-size:13px;line-height:1.9">${SUB_LINE}</p>${lifeOn() ? '' : '<a class="btn" href="#life" style="display:block;text-align:center;text-decoration:none">فعّل مدى الحياة</a>'}</section>
   <section class="ps m"><p class="eyebrow">الشكل</p><h2>الوضع الليلي</h2>${chipsHtml('th', [['auto', 'تلقائي'], ['light', 'فاتح'], ['dark', 'ليلي']], S.store.th)}</section>
   <section class="ps m"><p class="eyebrow">الشكل</p><h2>شكل الأرقام</h2><p class="sub" style="font-size:13px">ده بيغيّر شكل الأرقام في الشاشات بس. المبالغ والحركات زي ما هي.</p>${chipsHtml('num', [['en', '1234'], ['ar', '١٢٣٤']], S.store.num || 'en')}</section>
   <section class="ps m"><p class="eyebrow">على موبايلك</p><h2>ثبّت فلوسي كتطبيق</h2>
@@ -276,7 +278,7 @@ export function lifeSecHtml() {
   ${noUsers ? '<p class="sub bad" style="font-size:13px">مش قادر أقرا مستندات المستخدمين، فالقايمة ناقصة. محتاج سطر القواعد اللي في الرسالة.</p>' : ''}
   <label for="lq">دور بالإيميل أو الاسم أو رقم الحساب</label><input id="lq" type="text" dir="ltr" placeholder="name@example.com" value="${esc(S.admLQ)}">
   <p class="sub" id="lmsg" style="min-height:18px">${esc(S.admMsg)}</p>
-  <section><p class="eyebrow">المفعّلين (${shown.length})</p>${shown.map((a) => `<div class="adm-u"><div><b dir="ltr">${esc(admName(a))}</b>${a.name && a.email ? ' · ' + esc(a.name) : ''}<small>اتفعّل ${dfmt(a.at)} · ${a.lt > 0 ? 'الحقل lt' : a.by === 'code' ? 'بالكود' : a.by === 'admin' ? 'تفعيل يدوي من الأدمن' : 'بالزر'}${a.code ? ' · كود ' + esc(a.code) : ''}</small><small>آخر نشاط ${dfmt(a.act)}${a.entries ? ' · ' + a.entries + ' حركة' : ''}</small></div><div class="adm-a">${a.life ? `<button type="button" data-lf="off" data-uid="${a.id}">إلغاء التفعيل</button>` : ''}</div></div>`).join('') || '<p class="sub">مفيش حسابات مفعّلة لسه.</p>'}</section>
+  <section><p class="eyebrow">المفعّلين (${shown.length})</p>${shown.map((a) => `<div class="adm-u"><div><b dir="ltr">${esc(admName(a))}</b>${a.name && a.email ? ' · ' + esc(a.name) : ''}<small>اتفعّل ${dfmt(a.at)} · ${a.lt > 0 ? 'الحقل lt' : a.by === 'code' ? 'بالكود' : a.by === 'admin' ? 'تفعيل يدوي من الأدمن' : 'بالزر'}${a.code ? ' · كود <span dir="ltr">' + esc(a.code) + '</span>' : ''}</small><small>آخر نشاط ${dfmt(a.act)}${a.entries ? ' · ' + a.entries + ' حركة' : ''}</small></div><div class="adm-a">${a.life ? `<button type="button" data-lf="off" data-uid="${a.id}">إلغاء التفعيل</button>` : ''}</div></div>`).join('') || '<p class="sub">مفيش حسابات مفعّلة لسه.</p>'}</section>
   <section><p class="eyebrow">تفعيل يدوي</p><label for="lmn">إيميل الحساب</label><input id="lmn" type="text" dir="ltr" placeholder="name@example.com"><div class="srow2" style="margin-top:8px"><button class="btn" id="lmg" type="button">فعّله مدى الحياة</button></div></section>
 </section>`;
 }
@@ -304,9 +306,62 @@ export function usersSecHtml() {
   ${!uDocs.length ? '<p class="sub bad" style="font-size:13px">مفيش مستندات مستخدمين مقروءة، فالأرقام والقايمة ناقصة.</p>' : ''}
   <label for="uq">دور بالإيميل أو رقم الحساب</label><input id="uq" type="text" dir="ltr" placeholder="name@example.com" value="${esc(S.admUQ)}">
   <p class="sub" style="font-size:13px;margin:6px 0 0">آخر نشاط = أحدث تاريخ مسجّل في بيانات الحساب. تاريخ التسجيل = بداية الاشتراك. عدد الحركات = طول قايمة الحركات، وللحسابات المترحّلة = مجموع ملخّص الشهور.</p>
-  <section><p class="eyebrow">${q ? 'نتيجة البحث (' + hit.length + ' من ' + all.length + ')' : 'كل الحسابات (' + all.length + ')'}</p>${shown.map((a) => `<div class="adm-u"><div><b dir="ltr">${esc(admName(a))}</b>${a.name && a.email ? ' · ' + esc(a.name) : ''}${a.lt > 0 || a.life ? ' <span class="tag ok">مدى الحياة</span>' : ''}<small>سجّل ${dfmt(a.start)} · ${a.lt > 0 ? 'مفعّل ' + dfmt(a.lt) : a.life ? 'مفعّل ' + dfmt(a.at) : 'مش مفعّل'}</small><small>${nAr(a.entries)} · آخر نشاط ${dfmt(a.act)}${a.emig ? ' · مترحّل' : ''}</small></div></div>`).join('') || '<p class="sub">مفيش حسابات لسه.</p>'}</section>
+  <section><p class="eyebrow">${q ? 'نتيجة البحث (' + hit.length + ' من ' + all.length + ')' : 'كل الحسابات (' + all.length + ')'}</p>${shown.map((a) => `<div class="adm-u"><div><b dir="ltr">${esc(admName(a))}</b>${a.name && a.email ? ' · ' + esc(a.name) : ''}${a.lt > 0 || a.life ? ' <span class="tag ok">مدى الحياة</span>' : ''}<small>سجّل ${dfmt(a.start)} · ${a.lt > 0 ? 'مفعّل ' + dfmt(a.lt) : a.life ? 'مفعّل ' + dfmt(a.at) : 'مش مفعّل'}</small><small>${nAr(a.entries)} · آخر نشاط ${dfmt(a.act)}${a.emig ? ' · مترحّل' : ''}</small></div><div class="adm-a"><button type="button" data-ud="${a.id}">التفاصيل</button></div></div>`).join('') || '<p class="sub">مفيش حسابات لسه.</p>'}</section>
   ${pages > 1 ? `<div class="srow2" style="margin-top:8px"><button class="btn ghost" type="button" data-upage="${page - 1}" ${page <= 0 ? 'disabled' : ''}>السابق</button><button class="btn ghost" type="button" data-upage="${page + 1}" ${page >= pages - 1 ? 'disabled' : ''}>التالي</button></div><p class="sub" style="text-align:center;font-size:13px;margin:6px 0 0">صفحة ${page + 1} من ${pages}</p>` : ''}
 </section>`;
+}
+
+// Open one account from the accounts list. The admin reads that user's own document and their
+// entries (the rules allow that read for the admin only) and the screen shows the same numbers
+// the owner sees, so a wrong balance can be checked without asking the user for a screenshot.
+export async function openUserDetail(uid) {
+  const acc0 = admAccounts().find((a) => a.id === uid) || { id: uid, email: '' };
+  S.admSec = 'user';
+  S.admU = { uid, email: acc0.email, loading: true, err: '', doc: null, entries: [] };
+  render();
+  try {
+    const sn = await getDoc(doc(S.db, 'users', uid));
+    const es = await getDocs(collection(S.db, 'users', uid, 'entries'));
+    S.admU = {
+      uid, email: acc0.email, loading: false, err: sn.exists() ? '' : 'مفيش بيانات محفوظة للحساب ده في قاعدة البيانات.',
+      doc: sn.exists() ? sn.data() : {}, entries: es.docs.map((x) => x.data())
+    };
+    admLog('فتح تفاصيل حساب', acc0.email || uid);
+  } catch (e) {
+    S.admU = { ...S.admU, loading: false, err: 'مقدرناش نقرا بيانات الحساب (' + ((e && e.code) || 'خطأ') + ').' };
+  }
+  render();
+}
+
+export function userSecHtml() {
+  if (S.admSec !== 'user') return '';
+  const st = S.admU || {};
+  const head = `<section><p class="eyebrow">الإدارة</p><h2>تفاصيل حساب</h2>
+  <button class="btn ghost" type="button" data-uback style="margin-bottom:10px">‹ رجوع للحسابات</button>
+  <div class="row"><div><b dir="ltr">${esc(st.email || String(st.uid || '').slice(0, 8))}</b><small dir="ltr">${esc(String(st.uid || ''))}</small></div></div>`;
+  if (st.loading) return head + '<p class="sub">بنجيب بيانات الحساب…</p></section>';
+  if (st.err) return head + `<p class="sub bad">${esc(st.err)}</p></section>`;
+  const v = userDetail(st.doc, st.entries);
+  // Dates arrive as yyyy-mm-dd; show them the way the app does, and fall back to the raw value
+  // for an entry that has no proper date.
+  const dtxt = (s) => (/^\d{4}-\d{2}-\d{2}$/.test(String(s)) ? dlab(String(s)) : String(s || ''));
+  const stat = `<div class="adm-st" style="grid-template-columns:repeat(2,1fr)"><div><b>${v.salary ? fmt(v.salary.a) : 'مش محدد'}</b><small>الراتب</small></div><div><b class="${v.balance < 0 ? 'bad' : ''}">${fmt(v.balance)}</b><small>الرصيد الحالي</small></div><div><b>${fmt(v.spent)}</b><small>إجمالي اللي اتصرف</small></div><div><b>${v.count.toLocaleString('en-US')}</b><small>حركة مسجلة</small></div></div>`;
+  const facts = [
+    v.salary && v.salary.d ? 'المرتب بينزل يوم ' + v.salary.d + ' من الشهر' : '',
+    v.inc > 0 ? 'دخل شهري ثابت ' + fmt(v.inc) : '',
+    v.saved > 0 ? 'منهم ادخار ' + fmt(v.saved) : '',
+    v.stores > 1 ? v.stores + ' محافظ' : '',
+    v.last ? 'آخر مصروف ' + dtxt(v.last) : ''
+  ].filter(Boolean);
+  const cats = v.byCat.slice(0, 6).map((c) => `<div class="row"><div><b>${esc(c.l)}</b><small>${Math.round(c.pct)}٪ من المصاريف</small></div><b>${fmt(c.a)}</b></div>`).join('');
+  const shown = v.log.slice(0, 60);
+  const log = shown.map((x) => `<div class="row"><div><b>${esc(x.cat)}</b><small>${esc(dtxt(x.date))}${x.note ? ' · ' + esc(x.note) : ''}${v.stores > 1 && x.wallet ? ' · ' + esc(x.wallet) : ''}</small></div><b>${fmt(x.amount)}</b></div>`).join('');
+  return `${head}
+  ${stat}
+  ${facts.length ? `<p class="sub" style="font-size:13px">${facts.map(esc).join(' · ')}</p>` : ''}
+  <section><p class="eyebrow">المصاريف على إيه</p>${v.byCat.length ? cats : '<p class="sub">مفيش مصاريف متسجلة.</p>'}</section>
+  <section><p class="eyebrow">سجل المصاريف (${v.log.length})</p>${log || '<p class="sub">مفيش مصاريف متسجلة.</p>'}${v.log.length > shown.length ? `<p class="sub" style="font-size:13px;margin-top:6px">بيظهر آخر ${shown.length} من ${v.log.length} حركة.</p>` : ''}</section>
+  <p class="sub" style="font-size:13px">الشاشة للعرض بس — مفيش أي تعديل على بيانات المستخدم من هنا. القراءة مسموحة للأدمن وحده.</p></section>`;
 }
 
 export function bindLifeAdmin() {
@@ -395,7 +450,7 @@ export function adminView() {
   const errHtml = errRows.length ? `<section><p class="eyebrow">آخر أخطاء التطبيق</p>${errRows.map((x) => { const m = x.msg.match(/^([a-z-]+):\s*(.*)$/i); const op = m ? m[1] : 'general', code = (m ? m[2] : x.msg).slice(0, 80), ex = errX[code] || ''; return `<div class="row"><div><b dir="ltr">${esc(emailOf(x.by) || (x.by || '').slice(0, 8))}</b><small>العملية: <span dir="ltr">${esc(op)}</span> · الكود: <span dir="ltr">${esc(code)}</span></small>${ex ? `<small>${esc(ex)}</small>` : ''}<small>اتكرر ${x.n} ${x.n > 2 ? 'مرات' : 'مرة'} · آخرها ${dfmt(x.at)}</small></div></div>`; }).join('')}</section>` : '';
   const logRows = S.admX.log.slice().sort((a, b) => tms(b.at) - tms(a.at)).slice(0, 30);
   const logHtml = logRows.map((x) => `<div class="row"><div><small>${dfmt(x.at)} — ${esc(x.a || '')}${x.note ? ' · ' + esc(x.note) : ''}</small></div></div>`).join('') || '<p class="sub">لسه مفيش عمليات مسجلة.</p>';
-  shell(`${admMenuHtml()}${lifeSecHtml()}${reqSecHtml()}${usersSecHtml()}${S.admSec === '' ? `<section><p class="eyebrow">نظرة سريعة</p><div class="adm-st"><div><b>${cnt.all}</b><small>سجّلوا</small></div><div><b>${cnt.tr}</b><small>في التجربة</small></div><div><b>${online}</b><small>متصل دلوقتي</small></div></div><section><p class="eyebrow">رصد تلقائي</p><h2>تنبيهات</h2>${alertsHtml}${errHtml}</section><section><p class="eyebrow">متابعة</p><h2>قرب يخلصوا</h2>${expHtml}</section><p class="sub" style="text-align:center;font-size:13px">اختار قسم من الأيقونات فوق ☝️</p></section>` : ''}${S.admSec === 'subs' ? `<section><p class="eyebrow">الإدارة</p><h2>الاشتراكات</h2>
+  shell(`${admMenuHtml()}${lifeSecHtml()}${reqSecHtml()}${usersSecHtml()}${userSecHtml()}${S.admSec === '' ? `<section><p class="eyebrow">نظرة سريعة</p><div class="adm-st"><div><b>${cnt.all}</b><small>سجّلوا</small></div><div><b>${cnt.tr}</b><small>في التجربة</small></div><div><b>${online}</b><small>متصل دلوقتي</small></div></div><section><p class="eyebrow">رصد تلقائي</p><h2>تنبيهات</h2>${alertsHtml}${errHtml}</section><section><p class="eyebrow">متابعة</p><h2>قرب يخلصوا</h2>${expHtml}</section><p class="sub" style="text-align:center;font-size:13px">اختار قسم من الأيقونات فوق ☝️</p></section>` : ''}${S.admSec === 'subs' ? `<section><p class="eyebrow">الإدارة</p><h2>الاشتراكات</h2>
   <div class="row"><div><b>وضع الاشتراك: ${c.sub ? 'شغال' : 'مقفول'}</b><small>${c.sub ? 'المستخدمين اللي تجربتهم خلصت مش هيقدروا يسجلوا.' : 'الكل بيستخدم مجاناً. شغّله لما تحب.'}</small></div><button class="btn ${c.sub ? 'ghost' : ''}" id="asw" type="button">${c.sub ? 'اقفله' : 'شغّله'}</button></div>
   <label for="atr">أيام التجربة المجانية</label><input id="atr" type="text" inputmode="numeric" value="${+c.trial || 14}">
   <label for="agr">أيام فترة السماح بعد الانتهاء (استخدام عادي قبل القفل)</label><input id="agr" type="text" inputmode="numeric" value="${+c.grace || 0}">
@@ -453,7 +508,7 @@ export function adminView() {
 ` : ''}${S.admSec === 'subs' ? `<section><p class="eyebrow">متابعة</p><h2>قرب يخلصوا</h2>${expHtml}</section>` : ''}${S.admSec === 'stats' ? `
   <section><p class="eyebrow">بدون أرقام حسابات</p><h2>استخدام التطبيق</h2>${useHtml}</section>
 ` : ''}${S.admSec === 'notif' ? `<section><p class="eyebrow">إشعار</p><h2>ابعت إشعار</h2>
-  <label for="bto">لمين</label><select id="bto"><option value="all">كل المستخدمين</option><option value="seg:trial">اللي في التجربة</option><option value="seg:expired">اللي خلصت تجربتهم</option><option value="seg:active">المشتركين</option>${rows.map((x) => `<option value="${x.id}">${esc(x.email || x.id.slice(0, 8))}</option>`).join('')}</select>
+  <label for="bto">لمين</label><select id="bto"><option value="all">كل المستخدمين</option><option value="seg:trial">اللي في التجربة</option><option value="seg:expired">اللي خلصت تجربتهم</option><option value="seg:active">المشتركين</option>${rows.map((x) => `<option value="${x.id}" dir="ltr">${esc(x.email || x.id.slice(0, 8))}</option>`).join('')}</select>
   <div class="chips" style="margin:6px 0">${tpls.map((tp, k) => `<button type="button" class="chip" data-tpl="${k}">${tp[0]}</button>`).join('')}</div>
   <label for="btt">العنوان</label><input id="btt" type="text" maxlength="60">
   <label for="btb">الرسالة</label><input id="btb" type="text" maxlength="160">
@@ -463,7 +518,9 @@ export function adminView() {
 ` : ''}${S.admSec === 'inbox' ? `<section><p class="eyebrow">من المستخدمين</p><h2>رسائل ورأي الناس</h2>${fbHtml}</section>
 ` : ''}${S.admSec === 'log' ? `<section><p class="eyebrow">مراجعة</p><h2>سجل عمليات الإدارة</h2>${logHtml}</section>` : ''}`);
   const $q = (id) => $(id) || { set onclick(f) {}, set onchange(f) {}, set onsubmit(f) {}, value: '', textContent: '', classList: { contains: () => false } };
-  document.querySelectorAll('[data-asec]').forEach((b) => b.onclick = () => { S.admSec = b.dataset.asec; render(); });
+  document.querySelectorAll('[data-asec]').forEach((b) => b.onclick = () => { S.admSec = b.dataset.asec; if (b.dataset.asec !== 'user') S.admU = null; render(); });
+  document.querySelectorAll('[data-ud]').forEach((b) => b.onclick = () => openUserDetail(b.dataset.ud));
+  const ubk = $q('[data-uback]'); if (ubk) ubk.onclick = () => { S.admSec = 'users'; S.admU = null; render(); };
   document.querySelectorAll('[data-vq]').forEach((b) => b.onclick = async () => {
     const k = +b.dataset.vq, x = S.vqList[k]; if (!x) return;
     const a = num(($('#vqa' + k) || {}).value); const c = ($('#vqc' + k) || {}).value; const sb = +(($('#vqs' + k) || {}).value || 0);

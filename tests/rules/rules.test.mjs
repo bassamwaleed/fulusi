@@ -2,7 +2,7 @@
 //   cd tests/rules && npm i && npm test
 // Covers the three collections the plan calls out: stats, entries, refclm.
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { doc, setDoc, updateDoc, addDoc, collection, Timestamp, serverTimestamp } from 'firebase/firestore';
+import { doc, setDoc, updateDoc, addDoc, getDoc, getDocs, collection, Timestamp, serverTimestamp } from 'firebase/firestore';
 import fs from 'node:fs';
 
 const rules = fs.readFileSync(new URL('../../firestore.rules', import.meta.url), 'utf8');
@@ -195,6 +195,22 @@ await t('push update to 2 tokens', 'allow', () => updateDoc(doc(db('pu'), 'push/
 await t('life member over the cap adds an entry (sub on)', 'allow', () => updateDoc(doc(mem, 'users/member'), { e: [1, 2, 3, 4, 5, 6] }));
 await t('plain user over the cap adds an entry (sub on)', 'deny', () => updateDoc(doc(pl, 'users/plain'), { e: [1, 2, 3, 4] }));
 await t('life member writes lt higher on self', 'deny', () => updateDoc(doc(mem, 'users/member'), { lt: 99 }));
+
+// --- the admin's account-detail screen: the admin reads another account's document and entries,
+// the owner keeps their own read, and no one else gets in
+await env.withSecurityRulesDisabled(async (ctx) => {
+  await setDoc(doc(ctx.firestore(), 'users/target/entries/e1'), { i: 1, m: '2026-12', d: 1, k: 'o', c: 'food', a: 50 });
+});
+await t('admin reads another user document', 'allow', () => getDoc(doc(adm, 'users/target')));
+await t('admin lists another user entries', 'allow', () => getDocs(collection(adm, 'users/target/entries')));
+await t('admin lists every user document', 'allow', () => getDocs(collection(adm, 'users')));
+await t('owner still reads own entries', 'allow', () => getDocs(collection(tgt, 'users/target/entries')));
+await t('plain user reads another user document', 'deny', () => getDoc(doc(pl, 'users/target')));
+await t('plain user lists another user entries', 'deny', () => getDocs(collection(pl, 'users/target/entries')));
+await t('plain user lists every user document', 'deny', () => getDocs(collection(pl, 'users')));
+await t('signed-out visitor reads a user document', 'deny', () => getDoc(doc(env.unauthenticatedContext().firestore(), 'users/target')));
+await t('admin cannot write another user entry', 'deny', () => setDoc(doc(adm, 'users/target/entries/e2'), { i: 2, m: '2026-12', d: 2, k: 'o', c: 'food', a: 10 }));
+await t('admin still cannot edit another user document beyond lt', 'deny', () => updateDoc(doc(adm, 'users/target'), { inc: 999 }));
 
 await env.cleanup();
 const failed = results.filter((r) => !r.ok);

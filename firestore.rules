@@ -51,7 +51,10 @@ service cloud.firestore {
       return !exists(/databases/$(database)/documents/banned/$(uid));
     }
     match /users/{uid} {
-      allow read: if request.auth != null && request.auth.uid == uid && notBanned(uid);
+      // The owner reads their own document. The admin (the single uid in config/admin) may also
+      // read any user's document: that is what the admin's account-detail screen needs. Nothing
+      // else here widens - writes stay exactly as they were, and a signed-out visitor reads nothing.
+      allow read: if isAdmin() || (request.auth != null && request.auth.uid == uid && notBanned(uid));
       allow create: if request.auth != null && request.auth.uid == uid && notBanned(uid)
         // a brand-new account cannot be born with an entitlement or with more entries than the cap
         // the client's default state ships `adF: null`, so an empty adF is allowed on create;
@@ -83,6 +86,8 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lt']);
       allow delete: if request.auth != null && (request.auth.uid == uid || isAdmin());
       match /entries/{eid} {
+        // Same split: the admin reads another account's entries, the owner keeps read and delete.
+        allow read: if isAdmin();
         allow read, delete: if request.auth != null && request.auth.uid == uid && notBanned(uid);
         allow create: if request.auth != null && request.auth.uid == uid && notBanned(uid)
           && request.resource.data.keys().size() <= 16
@@ -353,6 +358,33 @@ service cloud.firestore {
       allow list: if request.auth != null && resource.data.o == request.auth.uid;
       allow create: if request.auth != null && hasFeatAccess(request.auth.uid, 'share') && request.resource.data.o == request.auth.uid && request.resource.data.keys().hasOnly(['o', 'oe', 'k', 'd', 'u']) && request.resource.data.k in ['gm', 'db'] && request.resource.data.d is map && request.resource.data.d.keys().hasOnly(['n', 'a', 'm', 't', 's', 'sd', 'ed', 'dd', 'paid', 'got', 'w', 'p', 'mo', 'py']);
       allow update: if request.auth != null && hasFeatAccess(request.auth.uid, 'share') && resource.data.o == request.auth.uid && request.resource.data.o == request.auth.uid && request.resource.data.keys().hasOnly(['o', 'oe', 'k', 'd', 'u']) && request.resource.data.k in ['gm', 'db'] && request.resource.data.d is map && request.resource.data.d.keys().hasOnly(['n', 'a', 'm', 't', 's', 'sd', 'ed', 'dd', 'paid', 'got', 'w', 'p', 'mo', 'py']);
+      allow delete: if request.auth != null && resource.data.o == request.auth.uid;
+    }
+    // A جمعية member link. The document id is a 20-character random token, so holding the
+    // link is what grants the read; there is no list, and nothing personal is inside: the
+    // جمعية's name and its schedule only.
+    match /glinks/{token} {
+      allow get: if token.matches('^[A-Z2-9]{16,32}$');
+      allow list: if false;
+      allow create: if request.auth != null
+        && request.auth.uid == request.resource.data.o
+        && request.resource.data.keys().hasOnly(['o', 'n', 'a', 'm', 's', 'dd', 'u'])
+        && request.resource.data.n is string && request.resource.data.n.size() <= 24
+        && request.resource.data.a is number && request.resource.data.a >= 0
+        && request.resource.data.m is int && request.resource.data.m >= 1 && request.resource.data.m <= 60
+        && request.resource.data.s is string && request.resource.data.s.matches('^[0-9]{4}-[0-9]{2}$')
+        && request.resource.data.dd is int && request.resource.data.dd >= 0 && request.resource.data.dd <= 28
+        && request.resource.data.u is int;
+      allow update: if request.auth != null
+        && resource.data.o == request.auth.uid
+        && request.resource.data.o == resource.data.o
+        && request.resource.data.keys().hasOnly(['o', 'n', 'a', 'm', 's', 'dd', 'u'])
+        && request.resource.data.n is string && request.resource.data.n.size() <= 24
+        && request.resource.data.a is number && request.resource.data.a >= 0
+        && request.resource.data.m is int && request.resource.data.m >= 1 && request.resource.data.m <= 60
+        && request.resource.data.s is string && request.resource.data.s.matches('^[0-9]{4}-[0-9]{2}$')
+        && request.resource.data.dd is int && request.resource.data.dd >= 0 && request.resource.data.dd <= 28
+        && request.resource.data.u is int;
       allow delete: if request.auth != null && resource.data.o == request.auth.uid;
     }
     match /mem/{id} {

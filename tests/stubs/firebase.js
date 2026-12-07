@@ -21,12 +21,12 @@ export const signOut = noop;
 export const connectAuthEmulator = noop;
 export const sendPasswordResetEmail = noop;
 export const sendEmailVerification = noop;
-export const deleteUser = noop;
-export const reauthenticateWithCredential = noop;
-export const reauthenticateWithPopup = noop;
+export const deleteUser = mk('deleteUser');
+export const reauthenticateWithCredential = mk('reauthenticateWithCredential');
+export const reauthenticateWithPopup = mk('reauthenticateWithPopup');
 export const signInWithPopup = noop;
 export class GoogleAuthProvider {}
-export class EmailAuthProvider {}
+export class EmailAuthProvider { static credential(email, password) { return { providerId: 'password', email, password }; } }
 export const initializeFirestore = noop;
 export const persistentLocalCache = noop;
 export const connectFirestoreEmulator = noop;

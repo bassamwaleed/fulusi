@@ -8,6 +8,7 @@ import { shell, quickAdd, qPrev } from './ui-shell.js';
 import { DCSS } from '../lib/sheet-css.js';
 import { wlAlert, shSel } from './reports.js';
 import { setDoc, doc, deleteDoc, onSnapshot, query, collection, where, getDoc, writeBatch, increment } from '../firebase.js';
+import { gmLinkFor, gmWaText, waHref, gmSaveLink, newLinkToken } from './gmlink.js';
 // A spoken "امبارح" must land on yesterday, even when yesterday was in the previous month.
 export const entryDate = (back, now) => {
   const n = now || S.now || new Date();
@@ -15,6 +16,14 @@ export const entryDate = (back, now) => {
   const dt = b ? new Date(n.getFullYear(), n.getMonth(), n.getDate() - b) : new Date(n.getFullYear(), n.getMonth(), n.getDate());
   return { m: mkey(dt), d: dt.getDate(), dt };
 };
+
+// What is left to spend per remaining day: the month's remainder after what is held back for the
+// fixed bills, instalments and savings goals, spread over the days that are left, today included.
+// Spending more today lowers the share of every day after it, because it comes off that remainder.
+export function dailyAllow(s, days) {
+  const res = reservedSplit();
+  return (s.left - (res.fx + res.sv)) / Math.max(1, days);
+}
 
 export function addEntry(p) {
   if (!S.loaded) { toast('ثانية واحدة، لسه بنحمّل بياناتك... جرّب تاني.'); return; }
@@ -24,7 +33,7 @@ export function addEntry(p) {
   { const _fs = defSrc(); if (_fs && S.store.fa.some((f) => f.i === _fs)) e.fa = _fs; }
   if (p.kind === 'o' && p.cat !== 'save' && p.sub && subList(p.cat).some((b) => b.i === p.sub)) e.s = p.sub;
   if (p.kind === 'o' && p.cat === 'save' && S.store.gl.length) e.g = S.store.gl[0].i;
-  let over = ''; if (p.kind === 'o' && p.cat !== 'save' && !(+p.back || 0) && when.m === S.THIS) { const s0 = stats(S.THIS); if (s0.total > 0) { const dim0 = new Date(S.now.getFullYear(), S.now.getMonth() + 1, 0).getDate(), left0 = dim0 - S.now.getDate() + 1, td = s0.outs.filter((x) => x.d === S.now.getDate() && x.c !== 'save').reduce((t, x) => t + x.a, 0), al = ((s0.left - reservedNow() + td) / left0) - td; if (p.amt > al) over = ' · ده أكتر من المسموح النهارده (' + fmt(Math.max(0, al)) + ')'; } }
+  let over = ''; if (p.kind === 'o' && p.cat !== 'save' && !(+p.back || 0) && when.m === S.THIS) { const s0 = stats(S.THIS); if (s0.total > 0) { const dim0 = new Date(S.now.getFullYear(), S.now.getMonth() + 1, 0).getDate(), left0 = dim0 - S.now.getDate() + 1, al = dailyAllow(s0, left0); if (p.amt > al) over = ' · ده أكتر من المسموح النهارده (' + fmt(Math.max(0, al)) + ')'; } }
   const sb1 = e.s ? subById(e.s) : null;
   toast('اتسجل: ' + fmt(p.amt) + ' · ' + (p.kind === 'i' ? 'دخل' : catLabel(p.cat) + (sb1 ? ' › ' + sb1.l : '')) + (p.note ? ' · ' + p.note : '') + (p.kind === 'o' ? budgetNote(p.cat, p.amt) + (e.s ? subBudgetNote(e.s, p.amt) : '') : '') + over);
   save({ ...S.store, e: [...S.store.e, e], nx: S.store.nx + 1, fl: e.fa || S.store.fl });
@@ -208,14 +217,14 @@ const ntAsk = () => {
     if (!S.user || !S.store.e.length) return '';
     if (typeof Notification === 'undefined' || !('serviceWorker' in navigator)) return '';
     if (Notification.permission !== 'default') return '';
-    return '<div class="card nask"><b style="font-size:15px">فعّل التنبيهات؟</b><p class="sub" style="font-size:13px;margin:6px 0 10px">هنفتكرك بالأقساط، ونقولك لما تقدر تشتري حاجة من قايمتك.</p><a class="btn" href="#nt" style="display:block;text-align:center;text-decoration:none">فعّل التنبيهات</a></div>';
+    return '<div class="card nask"><b>فعّل التنبيهات؟</b><p class="sub">هنفتكرك بالأقساط، ونقولك لما تقدر تشتري حاجة من قايمتك.</p><a class="btn" href="#nt">فعّل</a></div>';
   } catch (e) { return ''; }
 };
 
 export function homeView() {
   const s = stats(S.THIS);
   const dim = new Date(S.now.getFullYear(), S.now.getMonth() + 1, 0).getDate(), left = dim - S.now.getDate() + 1;
-  const todaySp = s.outs.filter((x) => x.d === S.now.getDate() && x.c !== 'save').reduce((t, x) => t + x.a, 0), rs = reservedSplit(), res = rs.fx + rs.sv, free = s.left - res, allow = Math.max(0, (free + todaySp) / left - todaySp);
+  const todaySp = s.outs.filter((x) => x.d === S.now.getDate() && x.c !== 'save').reduce((t, x) => t + x.a, 0), rs = reservedSplit(), res = rs.fx + rs.sv, free = s.left - res, allow = Math.max(0, dailyAllow(s, left));
   const gdue = S.store.gm.map((g) => ({ g, ...gmInfo(g) })).filter((x) => !x.over && !x.paid);
   const need = s.total * S.store.np / 100, want = s.total * (100 - S.store.np - S.store.sp) / 100, sg = s.total * S.store.sp / 100;
   const r = (n, name, detail, val, good) => `<div class="row"><div><b>${n}. ${name}</b><small>${detail}</small></div><span class="${good ? 'ok' : 'bad'}">${val}</span></div>`;
@@ -229,7 +238,7 @@ export function homeView() {
   ${!S.store.e.length ? emptyCard('أول يوم في فلوسي', 'لسه مفيش حركات في المحفظة دي. اكتب أول مصروف أو دخل في الخانة اللي فوق، أو دوس + تحت.', '') : (s.spent === 0 ? emptyCard('مفيش مصاريف الشهر ده', 'الدخل متسجل، بس لسه مفيش مصروف. ابدأ بأول مصروف.', 'سجّل مصروف') : '')}
   ${S.store.qk.length ? `<div class="chips qk">${S.store.qk.map((q) => `<button type="button" class="chip" data-qk="${q.i}">${ic(q.c)}<span>${esc(q.l)} · ${fmt(q.a)}</span></button>`).join('')}</div>` : ''}
   ${ntAsk()}
-  <section><p class="eyebrow">${mname(S.THIS)}</p><h2>وضعك دلوقتي</h2>
+  <section><h2>وضعك دلوقتي</h2>
   <div class="facts"><div><span>إجمالي الدخل</span><b>${fmt(s.total)}</b></div><div><span>مصروف</span><b>${fmt(s.spent)}</b></div><div><span>ادخرته</span><b>${fmt(s.sv)}</b></div><div><span>المتبقي</span><b>${fmt(s.left)}</b></div>${s.total > 0 ? `<div><span>تصرف في اليوم (${left} يوم باقي)</span><b>${fmt(allow)}</b></div>` : ''}</div>
   ${roHtml(s)}
   ${srcCardHtml()}
@@ -382,11 +391,28 @@ export function gmCards() {
     <label>يوم الدفع في الشهر</label><select data-gmdd="${g.i}" aria-label="يوم الدفع"><option value="0"${gmDay(g) ? '' : ' selected'}>لسه ما حددتش</option>${Array.from({ length: 28 }, (_, i) => `<option value="${i + 1}"${gmDay(g) === i + 1 ? ' selected' : ''}>${i + 1}</option>`).join('')}</select>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">${f.over ? '' : `<button class="btn sec" data-gmpay="${g.i}" type="button" ${f.paid ? 'disabled' : ''}>${f.paid ? 'قسط الشهر اتسجل ✓' : 'سجّل قسط الشهر'}</button>`}${f.mine && !f.got ? `<button class="btn" data-gmrecv="${g.i}" type="button">استلمت ${fmt(g.a * g.m)}</button>` : ''}</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><button class="btn ghost" data-gmlogt="${g.i}" type="button">${S.gmOpen[g.i] ? 'اقفل سجل الدفع' : 'سجل الدفع (' + gmOwn(g).length + ')'}</button><button class="btn ghost" data-gsh="${g.i}" type="button">${S.shOpen === 'gm:' + g.i ? 'اقفل المشاركة' : 'مشاركة'}</button><button class="btn ghost" data-gmdel="${g.i}" type="button">حذف</button></div>
+    <button class="btn ghost" data-glink="${g.i}" type="button" style="width:100%;margin-top:8px">${S.gmLinkOpen === g.i ? 'اقفل لينك الأعضاء' : 'لينك الأعضاء على واتساب'}</button>
+    ${S.gmLinkOpen === g.i ? gmLinkBox(g) : ''}
     ${S.gmOpen[g.i] ? gmLog(g) : ''}
     ${S.shOpen === 'gm:' + g.i ? shBox('gm', g) : ''}
     ${gmMiss(g).length ? `<div class="srow2"><button class="btn sec" data-gmretro="${g.i}" type="button">سجّل الأقساط الفايتة (${gmMiss(g).length} × ${fmt(g.a)})</button></div>` : ''}
     ${S.gmForm && S.gmForm.i === g.i ? gmFormHtml(g) : ''}
     </div></div>`; }).join('')}</section>`;
+}
+
+// The member link: one public page per turn number, sent on WhatsApp. It carries the
+// schedule only — no names, no email, and nothing that can be paid from it.
+export function gmLinkBox(g) {
+  const msg = '<p class="sub bad" id="glmsg">' + esc(S.glMsg || '') + '</p>';
+  if (!g.gl || !g.gl.t) return `<div class="shbox"><p class="sub" style="margin:10px 0 6px">اعمل لينك للجمعية، وكل واحد يفتحه من غير حساب ويشوف دوره وميعاده والقسط وفاضل كام. مفيش دفع من الصفحة.</p><button class="btn" data-glmake="${g.i}" type="button">اعمل لينك الجمعية</button>${msg}</div>`;
+  const rows = Array.from({ length: g.m }, (_, i) => i + 1).map((k) => {
+    const nm = (g.nm && g.nm[k]) || '';
+    return `<div class="row" style="align-items:center;gap:8px"><div style="flex:1"><b>الشهر ${k}${k === g.t ? ' · دورك' : ''}</b><input data-glnm="${g.i}:${k}" type="text" maxlength="20" placeholder="اسم العضو" value="${esc(nm)}" style="margin-top:6px"></div><a class="btn sec" style="white-space:nowrap;text-decoration:none;margin:0" href="${esc(waHref(gmWaText(g, k, nm)))}" target="_blank" rel="noopener">واتساب</a></div>`;
+  }).join('');
+  return `<div class="shbox"><p class="sub" style="margin:10px 0 6px">اللينك بيفتح من غير تسجيل. رقم الشهر في آخره هو اللي بيحدد دور العضو.</p>
+  <div class="row"><div style="flex:1"><b dir="ltr" style="font-size:13px;word-break:break-all">${esc(gmLinkFor(g.gl.t, 1))}</b><small>آخر اللينك بيتغير لرقم شهر العضو</small></div><button class="btn sec" data-glcopy="${g.i}" type="button">انسخ</button></div>
+  <div class="srow2"><button class="btn sec" data-glmake="${g.i}" type="button">حدّث اللينك</button><button class="btn sec" data-glnew="${g.i}" type="button">لينك جديد</button></div>
+  <p class="sub" style="margin:12px 0 2px">اكتب اسم كل واحد، وبعدها ابعتله دوره على واتساب</p>${rows}${msg}</div>`;
 }
 
 export function bindGm() {
@@ -428,6 +454,36 @@ export function bindGm() {
   document.querySelectorAll('[data-gmec]').forEach((b) => b.onclick = () => { S.gmEdit = null; render(); });
   document.querySelectorAll('[data-gmes]').forEach((b) => b.onclick = () => { const r = gmFind(b.dataset.gmes); if (!r) return; if (bigAmt($('#gmea').value)) { toast(BIG_MSG); return; } const a = num($('#gmea').value), d = parseInt(digits($('#gmeday').value), 10); if (!a || !(d >= 1 && d <= dimOf(r.k))) { toast('اكتب مبلغ ويوم صح'); return; } const en = S.store.e.find((x) => x.m === r.k && x.n === r.tag && x.k === 'o'); if (!en) return; S.gmEdit = null; toast('اتعدل ✓'); const nt = ($('#gmen') ? $('#gmen').value.trim().slice(0, 30) : ''); save({ ...S.store, e: S.store.e.map((x) => { if (x !== en) return x; const y = { ...x, a, d }; if (nt) y.nt = nt; else delete y.nt; return y; }) }); });
   document.querySelectorAll('[data-gmrm]').forEach((b) => b.onclick = () => { const r = gmFind(b.dataset.gmrm); if (!r) return; const en = S.store.e.find((x) => x.m === r.k && x.n === r.tag && x.k === 'o'); if (!en) return; if (!confirm('تمسح دفعة شهر ' + mname(r.k) + '؟ هتتشال من مصروف الشهر ده كمان.')) return; S.gmEdit = null; save({ ...S.store, e: S.store.e.filter((x) => x !== en) }); });
+
+  document.querySelectorAll('[data-glink]').forEach((b) => b.onclick = () => { const i = +b.dataset.glink; S.gmLinkOpen = S.gmLinkOpen === i ? null : i; S.glMsg = ''; render(); });
+  document.querySelectorAll('[data-glmake]').forEach((b) => b.onclick = async () => {
+    const g = S.store.gm.find((x) => x.i === +b.dataset.glmake); if (!g) return;
+    S.glMsg = ''; render();
+    const r = await gmSaveLink(g);
+    if (!r.ok) { S.glMsg = r.err || 'مقدرناش نجهّز اللينك.'; return render(); }
+    toast('اللينك جاهز ✓');
+    save({ ...S.store, gm: S.store.gm.map((x) => x.i === g.i ? { ...x, gl: { t: r.token } } : x) });
+  });
+  document.querySelectorAll('[data-glnew]').forEach((b) => b.onclick = async () => {
+    const g = S.store.gm.find((x) => x.i === +b.dataset.glnew); if (!g) return;
+    if (!confirm('اللينك القديم هيبوظ، واللي معاه هيلاقي رسالة إنه اتغيّر. تكمّل؟')) return;
+    const next = { ...g, gl: { t: newLinkToken() } };
+    const r = await gmSaveLink(next);
+    if (!r.ok) { S.glMsg = r.err || 'مقدرناش نجهّز اللينك.'; return render(); }
+    save({ ...S.store, gm: S.store.gm.map((x) => x.i === g.i ? next : x) });
+  });
+  document.querySelectorAll('[data-glcopy]').forEach((b) => b.onclick = async () => {
+    const g = S.store.gm.find((x) => x.i === +b.dataset.glcopy); if (!g || !g.gl) return;
+    try { await navigator.clipboard.writeText(gmLinkFor(g.gl.t, 1)); toast('اتنسخ ✓'); } catch (e) { toast('انسخه بإيدك'); }
+  });
+  document.querySelectorAll('[data-glnm]').forEach((el) => el.onchange = () => {
+    const [gi, k] = el.dataset.glnm.split(':');
+    const g = S.store.gm.find((x) => x.i === +gi); if (!g) return;
+    const nm = { ...(g.nm || {}) };
+    const v = el.value.trim().slice(0, 20);
+    if (v) nm[+k] = v; else delete nm[+k];
+    save({ ...S.store, gm: S.store.gm.map((x) => x.i === g.i ? { ...x, nm } : x) });
+  });
 }
 
 export function shClean(x) {

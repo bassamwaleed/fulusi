@@ -32,9 +32,9 @@ describe('empty month', () => {
 });
 
 describe('empty report and shares', () => {
-  it('hides «شارك مصروفي الأسبوع» until the month has expenses', () => {
+  it('hides «شارك تقريرك» until the month has expenses', () => {
     const code = src('views/lists.js');
-    expect(code).toMatch(/\$\{s\.outs\.length \? '<section><button class="btn sec" id="shwk"/);
+    expect(code).toMatch(/\$\{s\.outs\.length \? `<section>.*id="shrpt"/);
   });
   it('does not tell the user to send a code from a section that is not there', () => {
     const code = src('views/lists.js');

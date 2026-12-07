@@ -1,0 +1,51 @@
+/* The public member page. Every colour is a variable so the page follows the phone's
+   light or dark setting instead of pinning one look. */
+:root {
+  --page: #fcfbfa;
+  --card: #ffffff;
+  --ink: #251f21;
+  --ink2: #585254;
+  --ink3: #6f676a;
+  --line: #eae9ea;
+  --teal: #73a89a;
+  --tealbg: #e3ece9;
+  --sand: #f4efec;
+  --red: #d33a45;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #171314;
+    --card: #211c1e;
+    --ink: #f1eeee;
+    --ink2: #c3bcbd;
+    --ink3: #8f8789;
+    --line: #2f2a2c;
+    --teal: #7fbbab;
+    --tealbg: #27332f;
+    --sand: #2b2527;
+    --red: #ef6670;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--page); color: var(--ink); font-family: 'Cairo', 'Segoe UI', Tahoma, sans-serif; font-size: 15px; line-height: 1.7; }
+.wrap { max-width: 420px; margin: 0 auto; padding: 22px 18px 40px; }
+.boot { text-align: center; padding: 80px 0; color: var(--ink2); }
+.brand { display: flex; align-items: center; gap: 8px; color: var(--ink2); font-size: 14px; }
+.brand img { width: 26px; height: 26px; border-radius: 8px; }
+h1 { font-size: 22px; margin: 14px 0 2px; }
+.sub { color: var(--ink2); margin: 0; font-size: 14px; }
+.hero { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 20px; margin: 16px 0; text-align: center; }
+.hero .eyebrow { color: var(--ink3); font-size: 13px; margin: 0; }
+.hero .turn { font-size: 44px; font-weight: 700; line-height: 1.2; margin: 4px 0; }
+.hero .when { color: var(--teal); font-weight: 700; font-size: 18px; }
+.rows { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 4px 16px; }
+.row { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; padding: 13px 0; border-bottom: 1px solid var(--line); }
+.row:last-child { border-bottom: 0; }
+.row span { color: var(--ink2); font-size: 14px; }
+.row b { font-weight: 700; }
+.row b.warn { color: var(--red); }
+.note { background: var(--sand); border-radius: 12px; padding: 12px 14px; margin: 16px 0; color: var(--ink2); font-size: 13px; }
+.cta { display: block; text-align: center; text-decoration: none; background: var(--ink); color: var(--page); border-radius: 12px; padding: 13px 18px; font-weight: 600; margin-top: 8px; }
+.bad { color: var(--red); }

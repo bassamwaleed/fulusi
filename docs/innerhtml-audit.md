@@ -4,8 +4,9 @@
 
 ## الخلاصة
 
-- **36 موضع** لـ`innerHTML` في **8 ملفات**، على **34 سطر** (سطرين فيهم موضعين كل واحد: `paintGold` في `config.js`). منهم **35 إسناد** و**1 قراءة** (`gretro` في `entries.js`). التوزيع: `ui-shell` 18، `render` 5، `config` 4، `entries` 3، `actions` 2، `main` 2، `lists` 1، `panels` 1.
+- **36 موضع** لـ`innerHTML` في **9 ملفات**، على **35 سطر** (سطرين فيهم موضعين كل واحد: `paintGold` في `config.js`). منهم **35 إسناد** و**1 قراءة** (`gretro` في `entries.js`). التوزيع: `ui-shell` 17، `render` 5، `config` 4، `entries` 3، `actions` 2، `gm` 2، `main` 1، `lists` 1، `panels` 1.
 - مفيش `insertAdjacentHTML`، ولا `outerHTML`، ولا `document.write` في `src/` خالص (الاختبار بيفشل لو ظهروا).
+- صفحة الجمعية العامة (`src/gm.js`) عندها `esc()` خاص بيها، وكل حاجة جاية من مستند الجمعية (اسم الجمعية، نص التاريخ) بتعدّي عليه، والأرقام بتتطبع بـ`money()`؛ الصفحة بتقرا مستند واحد بالتوكن ومش بتكتب حاجة.
 - مفيش `onclick="..."` أو أي event handler مكتوب جوه template بـ`${}`، ومفيش `href`/`src` بيتحط فيه قيمة من غير `esc()` — سواء باقتباس مزدوج أو مفرد.
 - **مفيش مشكلة اتلقت في الدوال والمواضع اللي اتراجعت (القايمة تحت) والاختبارات اللي اتعملت (القايمة تحت).** ده مش حكم على حاجة برّه الجدول — شوف قسم «خارج المراجعة».
 
@@ -52,16 +53,19 @@
 | `src/core/ui-shell.js` | `qAsk` | إسناد |
 | `src/core/ui-shell.js` | `qAsk` | إسناد |
 | `src/core/ui-shell.js` | `quickAdd` | إسناد |
+| `src/gm.js` | `fail` | إسناد |
+| `src/gm.js` | `paint` | إسناد |
 | `src/main.js` | `showRetry` | إسناد |
 | `src/views/lists.js` | `pwarn` | إسناد |
 | `src/views/panels.js` | `settingsView` | إسناد |
 
-الإجمالي: 34 موضع في 8 ملف
+الإجمالي: 36 موضع في 9 ملف
 - `src/core/actions.js`: 2
 - `src/core/config.js`: 4
 - `src/core/entries.js`: 3
 - `src/core/render.js`: 5
 - `src/core/ui-shell.js`: 17
+- `src/gm.js`: 2
 - `src/main.js`: 1
 - `src/views/lists.js`: 1
 - `src/views/panels.js`: 1

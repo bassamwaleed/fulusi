@@ -1,7 +1,7 @@
 // Shared mutable app state. Kept in one object so every module can read and write it.
 import { mkey } from './lib/format.js';
 
-export const EMPTY = () => ({ inc: 0, gn: '', gt: 0, np: 50, sp: 20, e: [], nx: 1, bg: {}, sbg: {}, rc: [], gl: [], qk: [], db: [], gm: [], wl: [], bk: {}, sc: [], cc: [], ic: [], ro: true, th: 'auto', num: 'en', adU: 0, adF: null, fa: [{ i: 1, n: 'كاش', t: 'cash', b: 0 }], tf: [], fl: 0, fi: 0, sal: null, salm: {}, lt: 0, ltSeen: 0, ltc: '' });
+export const EMPTY = () => ({ inc: 0, gn: '', gt: 0, np: 50, sp: 20, e: [], nx: 1, bg: {}, sbg: {}, rc: [], gl: [], qk: [], db: [], gm: [], wl: [], bk: {}, sc: [], cc: [], ic: [], ro: true, th: 'auto', num: 'en', adU: 0, adF: null, fa: [{ i: 1, n: 'كاش', t: 'cash', b: 0 }], tf: [], fl: 0, fi: 0, sal: null, salm: {}, lt: 0, ltSeen: 0, ltc: '', subSeen: '', nrev: 1, nrh: 21 });
 
 export const S = {};
 
@@ -60,11 +60,16 @@ S.isAdm = false;
 S.allSubs = [];
 S.subUns = [];
 S.admMsg = '';
+S.admU = null; // the account open on the admin's detail screen: { uid, email, loading, err, doc, entries }
 
 S.pvAs = '';
 
 S.lifeShown = false;
 S.lifeReqMsg = '';
+
+// The key of the subscription notice this session already showed, so a snapshot that lands
+// before the write reaches the server cannot open the same one a second time.
+S.actShown = '';
 
 S.lifeReq = null;
 S.lifeReqUid = '';
@@ -153,6 +158,10 @@ S.hEdit = null;
 S.hDel = null;
 
 S.gmOpen = {};
+
+S.gmLinkOpen = null;
+
+S.glMsg = '';
 S.gmEdit = null;
 S.gmForm = null;
 
@@ -239,3 +248,4 @@ S.bootT = null;
 S.bootFails = 0;
 
 S.autoAsk = false;
+
