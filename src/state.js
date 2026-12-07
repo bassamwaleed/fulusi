@@ -221,6 +221,7 @@ S.adel = { s: 0, msg: '', busy: false };
 S.fastMsg = false;
 S.admQ = '';
 S.admUQ = '';
+S.admUPage = 0;
 
 S.admSec = '';
 
