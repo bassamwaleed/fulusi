@@ -69,3 +69,14 @@ describe('mobile: no double-tap zoom', () => {
     expect(html).not.toMatch(/user-scalable=no|maximum-scale=1/);
   });
 });
+
+describe('copy: part 4 text fixes', () => {
+  it('does not print the pound sign twice on the income line', () => {
+    const code = src('views/panels.js');
+    expect(code).toMatch(/من اللي سجلته: <b>\$\{fmt\(incSum\.total\)\}<\/b>\$\{incSum\.extra/);
+    expect(code).not.toMatch(/<b>\$\{fmt\(incSum\.total\)\}<\/b> ج/);
+  });
+  it('spells «أكلك» with a hamza', () => {
+    expect(src('views/panels.js')).not.toMatch(/اكلك/);
+  });
+});
