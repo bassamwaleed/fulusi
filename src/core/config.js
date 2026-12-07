@@ -456,6 +456,11 @@ export function subOn() { if (S.pvAs && S.isAdm) return true; return !!(S.cfg &&
 
 export const FN = { reports: 'التقارير المتقدمة', pdf: 'تصدير PDF', budgets: 'ميزانيات بلا حدود', wallets: 'محافظ بلا حدود', debts: 'ديون بلا حدود', share: 'مشاركة الجمعيات والديون' };
 
+// One sentence for both places that sell the subscription: what it opens, and what stays
+// free. The old screen listed four lines of praise and the settings screen said something
+// else again.
+export const SUB_LINE = 'الاشتراك بيفتح التقارير المتقدمة وتصدير PDF، ومحافظ وميزانيات وديون من غير حد، ومشاركة الجمعيات والديون، ومن غير إعلانات. والتسجيل اليومي والميزانية الأساسية مجانًا للأبد.';
+
 export const FEATS = [['reports', 'التقارير المتقدمة', 'تحليل شهري كامل ومقارنات'], ['pdf', 'تصدير PDF', 'احفظ تقريرك الشهري ملف'], ['budgets', 'ميزانيات بلا حدود', 'حد لكل بند مصروف'], ['wallets', 'محافظ بلا حدود', 'قسّم فلوسك على محافظ'], ['debts', 'ديون بلا حدود', 'أكتر من حد النسخة المجانية'], ['share', 'مشاركة الجمعيات والديون', 'كود مشاهدة لأهلك وصحابك']];
 
 export function featAny() { if (S.pvAs === 'ad' && S.isAdm) return 'reports'; const f = S.mainStore.adF; return f && typeof f === 'object' && +f.u > Date.now() ? f.k : ''; }
@@ -530,14 +535,13 @@ export function proView() {
   const a = acc();
   const isTrial2 = a.kind === 'trial' && a.left <= 2 && S.cfg && S.cfg.offer !== false;
   const wa = String((S.cfg && S.cfg.wa) || '').replace(/[^0-9]/g, '');
-  shell(`<section style="text-align:center;margin-top:6px"><div style="font-size:34px">👑</div><h2 style="margin:4px 0">فلوسي Pro</h2><p class="sub">افتح كل المميزات من غير حدود ومن غير إعلانات</p></section>
-  <div class="card" style="border-color:#e8c57c;background:#fdf8ec;position:relative"><span class="chip" style="position:absolute;top:10px;left:10px;background:#e8c57c">الأوفر 🔥</span><div class="row" style="justify-content:space-between"><div><b>سنوي</b><div class="sub" style="font-size:13px">شهرين هدية مقارنة بالشهري</div></div><div style="text-align:center"><b style="font-size:20px">${esc(py)} ج</b> <span class="sub">/ سنة</span></div></div></div>
+  shell(`<section style="text-align:center;margin-top:6px"><div style="font-size:34px">👑</div><h2 style="margin:4px 0">فلوسي Pro</h2><p class="sub" style="line-height:1.9">${SUB_LINE}</p></section>
+  <div class="card" style="border-color:#e8c57c;background:#fdf8ec;position:relative;padding-top:40px"><span class="chip" style="position:absolute;top:8px;inset-inline-start:10px;background:#e8c57c">الأوفر 🔥</span><div class="row" style="justify-content:space-between"><div><b>سنوي</b><div class="sub" style="font-size:13px">شهرين هدية مقارنة بالشهري</div></div><div style="text-align:center"><b style="font-size:20px">${esc(py)} ج</b> <span class="sub">/ سنة</span></div></div></div>
   <div class="card"><div class="row" style="justify-content:space-between"><div><b>شهري</b><div class="sub" style="font-size:13px">مرونة كاملة، إلغاء أي وقت</div></div><div style="text-align:center"><b style="font-size:20px">${isTrial2 ? esc(po) + ' ج' : esc(pm) + ' ج'}</b> <span class="sub">/ شهر</span></div></div>${isTrial2 ? `<div class="sub" style="font-size:13px;margin-top:6px">🎁 عرض انتهاء التجربة: أول شهر بـ ${esc(po)} ج بدل ${esc(pm)} ج</div>` : ''}</div>
-  <div class="card"><div style="font-size:13.5px;line-height:2">✅ تقارير متقدمة وتصدير PDF<br>✅ محافظ وميزانيات بلا حدود<br>✅ من غير إعلانات خالص<br>✅ نسخ احتياطي سحابي تلقائي</div></div>
   <button class="btn" id="probuy" type="button" style="width:100%">اشترك دلوقتي</button>
   <div id="pronote"></div>
   ${subOn() && !acc().ok && S.cfg.wad !== false && !lifeOn() ? `<div class="card"><b style="font-size:14px">مش جاهز تشترك؟ افتح ميزة بإعلان 🎬</b><div class="sub" style="font-size:13px;margin:4px 0 10px">شوف إعلان قصير والميزة اللي تختارها تتفتح 24 ساعة — ميزة واحدة في المرة.</div>${FEATS.filter(([k]) => pfOn(k)).map(([k, l, d]) => `<div class="row" style="margin-top:6px"><div style="flex:1"><b style="font-size:13px">${l}</b><div class="sub" style="font-size:13px">${d}</div></div>${featAny() === k ? '<span class="chip">مفتوحة ✓</span>' : `<button class="btn sec" data-feat="${k}" type="button" style="padding:8px 12px;font-size:13px;white-space:nowrap">🎬 افتحها يوم</button>`}</div>`).join('')}</div>` : ''}
-  <p class="sub" style="font-size:13px;text-align:center;margin-top:10px">التسجيل اليومي والميزانية الأساسية مجانًا للأبد</p>`);
+`);
   $('#probuy').onclick = () => { $('#pronote').innerHTML = `<div class="card" style="border-color:#e8c57c"><b style="font-size:13px">⚠️ نسخة تجريبية</b><div class="sub" style="font-size:13px;margin-top:4px">الدفع الحقيقي لسه مش متوصل — مفيش فلوس هتتخصم. لو عايز تشترك فعلًا كلم الإدارة:</div>${wa ? `<a class="btn sec" style="margin-top:10px;display:block;text-align:center;text-decoration:none" href="https://wa.me/${wa}" target="_blank" rel="noopener">كلم الإدارة واتساب</a>` : ''}</div>`; };
   document.querySelectorAll('[data-feat]').forEach((b) => b.onclick = () => watchAd(b.dataset.feat));
 }

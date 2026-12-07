@@ -123,3 +123,19 @@ describe('the expense sheet opens with no category chosen', () => {
     expect(S.store.e[0].c).toBe('move');
   });
 });
+
+describe('the subscription copy says one thing in both places', () => {
+  it('shares one sentence: what the subscription opens and what stays free', () => {
+    const cfg = src('core/config.js');
+    expect(cfg).toMatch(/export const SUB_LINE = 'الاشتراك بيفتح التقارير المتقدمة وتصدير PDF/);
+    expect(cfg).toMatch(/والتسجيل اليومي والميزانية الأساسية مجانًا للأبد\.'/);
+    expect(src('views/panels.js')).toMatch(/import \{[^}]*SUB_LINE[^}]*\} from '\.\.\/core\/config\.js'/);
+    expect(src('views/panels.js')).toMatch(/\$\{SUB_LINE\}/);
+  });
+
+  it('drops the list of praise from the Pro screen, and the cloud-backup promise it made', () => {
+    const cfg = src('core/config.js');
+    expect(cfg).not.toMatch(/✅ تقارير متقدمة/);
+    expect(cfg).not.toMatch(/نسخ احتياطي سحابي تلقائي/);
+  });
+});

@@ -3,7 +3,7 @@ import { S } from '../state.js';
 import { checkAdmin, save, ic, budgetRows, subUsage, goalBox, pushSection, lockHtml, bindPush, bindLock, toast, addIncSrc, addCustomCat, nid, bindGoalBox, stats, admLoad, monthIncomeSummary } from '../core/actions.js';
 import { fmt, esc, num, digits, mkey, bigAmt, roundNote, BIG_MSG } from '../lib/format.js';
 import { gFmt, goldGrams, zakatCalc } from '../lib/gold.js';
-import { $, CATS, bOf, acc, subList, catLabel, goldHtml, lifeOn, curName, loadGold, goldTick, subOn, featOk, pfOn, openPro, clean, DAY, tms, admLog, fb, PRESETS, app } from '../core/config.js';
+import { $, CATS, bOf, acc, subList, catLabel, goldHtml, lifeOn, curName, loadGold, goldTick, subOn, featOk, pfOn, openPro, clean, DAY, tms, admLog, fb, PRESETS, app, SUB_LINE } from '../core/config.js';
 import { shell, chipsHtml, nrm, loadVRules } from '../core/ui-shell.js';
 import { accDelHtml, bindAccDel, rbKey } from '../core/reports.js';
 import { dfmt } from '../core/notify.js';
@@ -82,7 +82,7 @@ export function settingsView() {
   ${S.store.qk.length ? S.store.qk.map((q) => `<div class="row"><div><b>${esc(q.l)} · ${fmt(q.a)}</b><small>${catLabel(q.c)}</small></div><button class="btn ghost" data-qkdel="${q.i}" type="button">حذف</button></div>`).join('') : '<p class="sub" style="font-size:13px">لسه مفيش أزرار. من الرئيسية سجّل مصروف، وفي شاشة التأكيد دوس «احفظه كزر سريع» — وبعدها هتلاقيه هنا جاهز بضغطة.</p>'}</section>
   <div class="ps m">${pushSection()}</div>
   ${lockHtml()}<section class="ps m"><p class="eyebrow">الخصوصية بصراحة</p><h2>بياناتك فين</h2><p class="sub" style="font-size:13px">بياناتك متخزنة على Firebase عشان تتزامن بين أجهزتك، ومفيش تشفير من الطرف للطرف (end-to-end). قفل التطبيق (PIN) بيحمي واجهة التطبيق على جهازك بس، ومش بيشفّر البيانات نفسها.</p><a class="btn sec" href="privacy.html" style="display:block;text-align:center;text-decoration:none">اقرأ سياسة الخصوصية</a></section>
-  <section class="ps m"><p class="eyebrow">اشتراكك</p><h2>${lifeOn() ? 'مدى الحياة ✓' : 'فلوسي Pro'}</h2>${lifeOn() ? '<p class="sub" style="font-size:13px">اشتراكك مفعّل مدى الحياة — كل المميزات مفتوحة ومن غير إعلانات.</p>' : '<p class="sub" style="font-size:13px">فعّل اشتراكك مدى الحياة مجانًا وافتح كل المميزات.</p><a class="btn" href="#life" style="display:block;text-align:center;text-decoration:none">فعّل مدى الحياة</a>'}</section>
+  <section class="ps m"><p class="eyebrow">اشتراكك</p><h2>${lifeOn() ? 'مدى الحياة ✓' : 'فلوسي Pro'}</h2><p class="sub" style="font-size:13px;line-height:1.9">${SUB_LINE}</p>${lifeOn() ? '' : '<a class="btn" href="#life" style="display:block;text-align:center;text-decoration:none">فعّل مدى الحياة</a>'}</section>
   <section class="ps m"><p class="eyebrow">الشكل</p><h2>الوضع الليلي</h2>${chipsHtml('th', [['auto', 'تلقائي'], ['light', 'فاتح'], ['dark', 'ليلي']], S.store.th)}</section>
   <section class="ps m"><p class="eyebrow">الشكل</p><h2>شكل الأرقام</h2><p class="sub" style="font-size:13px">ده بيغيّر شكل الأرقام في الشاشات بس. المبالغ والحركات زي ما هي.</p>${chipsHtml('num', [['en', '1234'], ['ar', '١٢٣٤']], S.store.num || 'en')}</section>
   <section class="ps m"><p class="eyebrow">على موبايلك</p><h2>ثبّت فلوسي كتطبيق</h2>
