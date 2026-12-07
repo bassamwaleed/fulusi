@@ -115,6 +115,12 @@ describe('the expense sheet opens with no category chosen', () => {
     expect(document.getElementById('scatmsg').textContent).toBe('اختار تصنيف المصروف الأول.');
   });
 
+  it('does not save a quick button without a category either', () => {
+    document.getElementById('sqk').click();
+    expect(S.store.qk.length).toBe(0);
+    expect(document.getElementById('scatmsg').textContent).toBe('اختار تصنيف المصروف الأول.');
+  });
+
   it('saves under the category the user picks', () => {
     document.querySelector('[data-sc="move"]').click();
     expect(document.querySelectorAll('.md .mdcat.on').length).toBe(1);
