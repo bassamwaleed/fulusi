@@ -71,16 +71,29 @@ export function logView(pre = '') {
   document.querySelectorAll('[data-del]').forEach((b) => b.onclick = () => { const id = +b.dataset.del; if (S.delId === id) { S.delId = null; save({ ...S.store, e: S.store.e.filter((x) => x.i !== id) }); } else { S.delId = id; render(); } });
 }
 
+// The cumulative day-by-day line. RTL: day 1 sits at the right edge and the days advance
+// leftwards. The numbers are the point of the drawing: a value scale down the side, a tick
+// under every few days, and the total at the end of the line — so it reads without guessing.
+// Colours come from the theme through svg.chart in style.css, so the chart is readable in
+// the dark theme too.
 export function lineSvg(pts, limit) {
-  const W = 340, H = 170, p = 22; const max = Math.max(limit, ...pts.map((q) => q.y), 10) * 1.1;
-  // RTL: day 1 sits at the right edge and the days advance leftwards
-  const X = (i) => p + (W - 2 * p) * (pts.length === 1 ? 0 : 1 - i / (pts.length - 1)), Y = (v) => H - p - (H - 2 * p) * v / max;
+  const W = 340, H = 200, L = 46, p = 22, pb = 30, pt = 14;
+  const max = Math.max(limit, ...pts.map((q) => q.y), 10) * 1.1;
+  const X = (i) => L + (W - p - L) * (pts.length === 1 ? 0 : 1 - i / (pts.length - 1)), Y = (v) => H - pb - (H - pb - pt) * v / max;
   const path = pts.map((q, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(q.y).toFixed(1)).join(' ');
-  const lim = limit > 0 ? `<line x1="${p}" x2="${W - p}" y1="${Y(limit)}" y2="${Y(limit)}" stroke="#d33a45" stroke-dasharray="4 4" opacity=".7"/><text x="${W - p}" y="${Y(limit) - 4}" font-size="13" fill="#d33a45" text-anchor="end">الحد ${fmt(limit)}</text>` : '';
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="المصروف المتراكم يوم بيوم"><line x1="${p}" x2="${W - p}" y1="${H - p}" y2="${H - p}" stroke="#eae9ea"/>${lim}<path d="${path}" fill="none" stroke="#73a89a" stroke-width="2.5" stroke-linejoin="round"/><text x="${W - p}" y="${H - 6}" font-size="13" fill="#6f676a" text-anchor="end">يوم 1</text><text x="${p}" y="${H - 6}" font-size="13" fill="#6f676a">يوم ${pts.length}</text><text x="${X(pts.length - 1)}" y="${Y(pts[pts.length - 1].y) - 6}" font-size="13" font-weight="700" fill="#251f21">${fmt(pts[pts.length - 1].y)}</text></svg>`;
+  // Axis numbers stay short enough to sit in the gutter: 900, 1.5 ألف.
+  const ax = (v) => v >= 1000 ? String(Math.round(v / 100) / 10).replace(/\.0$/, '') + ' ألف' : String(Math.round(v));
+  const grid = [0.5, 1].map((f) => { const y = Y(max * f); return `<line class="cg" x1="${L}" x2="${W - p}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke-dasharray="2 4"/><text x="${L - 6}" y="${(y - 4).toFixed(1)}" class="cl" font-size="11" text-anchor="end">${ax(max * f)}</text>`; }).join('');
+  const lim = limit > 0 ? `<line class="clm" x1="${L}" x2="${W - p}" y1="${Y(limit)}" y2="${Y(limit)}" stroke-dasharray="4 4"/><text x="${W - p}" y="${Y(limit) - 4}" class="clmt" font-size="13" text-anchor="end">الحد ${fmt(limit)}</text>` : '';
+  // A tick under every few days, on the same line as the two end labels.
+  const step = Math.max(1, Math.ceil(pts.length / 5));
+  const ticks = pts.map((q, i) => i).filter((i) => i > 0 && i < pts.length - 1 && i % step === 0)
+    .map((i) => `<line class="ct" x1="${X(i).toFixed(1)}" x2="${X(i).toFixed(1)}" y1="${H - pb}" y2="${H - pb + 4}"/><text x="${X(i).toFixed(1)}" y="${H - 14}" class="cl" font-size="11" text-anchor="middle">${i + 1}</text>`).join('');
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="المصروف المتراكم يوم بيوم">${grid}<line class="cb" x1="${L}" x2="${W - p}" y1="${H - pb}" y2="${H - pb}"/>${lim}${ticks}<path d="${path}" class="cp"/><text x="${W - p}" y="${H - 14}" class="ce" font-size="13" text-anchor="end">يوم 1</text><text x="${L}" y="${H - 14}" class="ce" font-size="13">يوم ${pts.length}</text><text x="${X(pts.length - 1)}" y="${Y(pts[pts.length - 1].y) - 6}" class="cv" font-size="13">${fmt(pts[pts.length - 1].y)}</text></svg>`;
 }
 
-export const hbars = (rows) => { const mx = Math.max(...rows.map((r) => r.v), 1); return rows.map((r) => `<div class="hb"><div class="t"><span>${esc(r.l)}</span><b>${fmt(r.v)}</b></div><div class="b"><i style="width:${Math.max(3, r.v / mx * 100)}%"></i></div></div>`).join(''); };
+// Each bar carries its amount and its share of the whole, so the length is a number too.
+export const hbars = (rows) => { const mx = Math.max(...rows.map((r) => r.v), 1), tot = rows.reduce((t, r) => t + r.v, 0); return rows.map((r) => `<div class="hb"><div class="t"><span>${esc(r.l)}</span><b>${fmt(r.v)}${tot > 0 ? ' <small class="hbp">' + Math.round(r.v / tot * 100) + '٪</small>' : ''}</b></div><div class="b"><i style="width:${Math.max(3, r.v / mx * 100)}%"></i></div></div>`).join(''); };
 
 export const segHtml = () => `<div class="seg" style="margin-top:14px">${[['moves', 'الحركات'], ['charts', 'الرسوم'], ['month', 'تقرير الشهر']].map(([v, l]) => `<button type="button" class="${S.rtab === v ? 'on' : ''}" data-rt="${v}">${l}</button>`).join('')}</div>`;
 
