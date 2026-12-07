@@ -32,11 +32,11 @@ export function drawSheet0() {
   <div class="amtbox"><input id="samt" class="amt" type="text" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(S.sh.amt)}"><span>جنيه</span></div>
   <p class="msg bad" id="samtmsg" style="margin:0 0 4px;min-height:18px">${bigAmt(S.sh.amt) ? BIG_MSG : ''}</p>
   <div class="chips qamt">${[10, 20, 50, 100, 200].map((v) => `<button type="button" class="chip ${String(S.sh.amt) === String(v) ? 'on' : ''}" data-qamt="${v}">${v}</button>`).join('')}</div>
-  ${S.sh.kind === 'o' ? mdHtml() : incHtml()}
+  ${S.sh.kind === 'o' ? mdHtml() + '<p class="msg bad" id="scatmsg" aria-live="polite"></p>' : incHtml()}
   ${goalChips}
   <div class="subhead"><b>${S.sh.kind === 'i' ? 'دخل على أنهي مصدر؟' : 'دفعت منين؟'}</b><small>اختياري</small></div>${srcPick(S.sh.fa === undefined ? defSrc() : S.sh.fa, 'data-fsrc', 'sheet')}<div id="swarn">${S.sh.kind === 'o' ? srcWarn(S.sh.fa === undefined ? defSrc() : S.sh.fa, num(S.sh.amt)) : ''}</div>
   <input id="snote" type="text" maxlength="30" autocomplete="off" placeholder="${S.sh.kind === 'o' ? 'اسم المصروف (مثلا: غاز) والتصنيف يتحدد لوحده' : 'ملاحظة (اختياري)'}" value="${esc(S.sh.note)}">
-  ${S.sh.kind === 'o' && S.sh.cat !== 'save' ? `<p class="sub" style="font-size:13px;margin:4px 0">${S.sh.auto ? 'التصنيف بيتحدد لوحده من الاسم. تقدر تغيّره لو عايز.' : 'التصنيف اللي اخترته.'}</p>` : ''}
+  ${S.sh.kind === 'o' && S.sh.cat !== 'save' ? `<p class="sub" style="font-size:13px;margin:4px 0">${!S.sh.cat ? 'اختار التصنيف من اللي فوق.' : S.sh.auto ? 'التصنيف بيتحدد لوحده من الاسم. تقدر تغيّره لو عايز.' : 'التصنيف اللي اخترته.'}</p>` : ''}
   <div class="chips" style="margin-top:10px"><button type="button" class="chip ${S.sh.date === dOff(0) ? 'on' : ''}" data-sd="0">النهارده</button><button type="button" class="chip ${S.sh.date === dOff(1) ? 'on' : ''}" data-sd="1">امبارح</button></div><label for="sdate" class="sub" style="font-size:13px">تاريخ الحركة (يوم/شهر/سنة)</label><input id="sdate" type="text" inputmode="numeric" autocomplete="off" dir="ltr" maxlength="10" placeholder="يوم/شهر/سنة" value="${esc(dfld(S.sh.date))}">
   <p class="msg bad" id="smsg2"></p>
   <div class="sheetfoot"><button class="btn big2" id="ssave" type="button">سجّل ${S.sh.kind === 'i' ? 'الدخل' : S.sh.cat === 'save' ? 'الادخار' : 'المصروف'}</button>
@@ -71,6 +71,7 @@ export function drawSheet0() {
   $('#sdate').onchange = () => { const el = $('#sdate'); if (el && String(el.value || '').trim() && !dpld(el.value)) toast('التاريخ كده: يوم/شهر/سنة'); keepSheet(); drawSheet(); };
   $('#ssave').onclick = () => {
     keepSheet(); if (S.sh.kind === 'o' && S.sh.auto && S.sh.cat !== 'save') { const g = guessCat(S.sh.note); if (g) S.sh.cat = g; }
+    if (S.sh.kind === 'o' && !S.sh.cat) { const m = $('#scatmsg'); if (m) m.textContent = 'اختار تصنيف المصروف الأول.'; const c = document.querySelector('.md .mdcat'); if (c) { try { c.scrollIntoView({ block: 'center' }); c.focus(); } catch (e) {} } return; }
     if (bigAmt(S.sh.amt)) { const b1 = $('#samtmsg'); if (b1) b1.textContent = BIG_MSG; $('#smsg2').textContent = BIG_MSG; return; }
     refreshClock(); const a = num(S.sh.amt); if (!a) { $('#smsg2').textContent = 'اكتب مبلغ أكبر من صفر.'; return; }
     const rn = roundNote(S.sh.amt);
@@ -78,7 +79,6 @@ export function drawSheet0() {
     const e = { i: S.store.nx, m, d, k: S.sh.kind, c: S.sh.kind === 'i' ? ((S.store.ic || []).some((i) => i.v === S.sh.isrc) ? S.sh.isrc : 'in') : S.sh.cat, a, n: S.sh.note.trim().slice(0, 30) };
     if (S.sh.kind === 'o' && S.sh.cat !== 'save' && S.sh.sub && subList(S.sh.cat).some((b) => b.i === S.sh.sub)) e.s = S.sh.sub;
     if (S.sh.kind === 'o' && S.sh.cat === 'save' && S.store.gl.length) e.g = S.store.gl.some((g) => g.i === S.sh.goal) ? S.sh.goal : S.store.gl[0].i;
-    try { if (e.k === 'o') localStorage.setItem('fulusi.lc', e.c); } catch (er) {}
     const fsel = S.sh.fa === undefined ? defSrc() : S.sh.fa; if (fsel && S.store.fa.some((f) => f.i === fsel)) e.fa = fsel;
     if (S.qEditFrom) { vqLog('edit', S.qEditFrom.raw, { amt: a, cat: e.c, sub: e.s || 0, note: e.n }); S.qEditFrom = null; }
     const wg0 = S.sh.wg || 0; toast((wg0 ? 'مبروك ✓ ' : '') + 'اتسجل ✓' + rn + (e.k === 'o' ? budgetNote(e.c, a) + (e.s ? subBudgetNote(e.s, a) : '') : '')); S.sh = null; drawSheet();

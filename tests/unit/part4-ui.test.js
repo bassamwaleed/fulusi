@@ -2,11 +2,15 @@
 // cards follow the theme, numbers keep one shape in a line, the expense sheet opens with no
 // category chosen, the subscription copy says one thing in both places, and an amount error
 // sits next to the amount field.
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { lineSvg, hbars } from '../../src/core/reports.js';
 import { ntAgo } from '../../src/core/render.js';
+import { fbReset, fbStub } from '../stubs/firebase.js';
+import { S, EMPTY } from '../../src/state.js';
+import { openSheet, drawSheet } from '../../src/core/actions.js';
+vi.mock('../../src/core/render.js', async (importOriginal) => ({ ...(await importOriginal()), render: () => {} }));
 
 const src = (f) => fs.readFileSync(path.join(process.cwd(), 'src', f), 'utf8');
 const css = () => src('style.css');
@@ -84,5 +88,38 @@ describe('numbers keep one shape in a line', () => {
     expect(src('views/panels.js')).toContain('الافتراضي 50 / 30 / 20.');
     expect(src('views/panels.js')).toContain('آخر 14 يوم');
     expect(src('lib/gold.js')).toContain('(2.5٪ من قيمته بسعر النهارده)');
+  });
+});
+
+describe('the expense sheet opens with no category chosen', () => {
+  beforeEach(() => {
+    fbReset();
+    fbStub('runTransaction', async (db, fn) => fn({ get: async () => ({ exists: () => false, data: () => ({}) }), set: () => {}, update: () => {} }));
+    fbStub('setDoc', async () => {});
+    document.body.innerHTML = '<div id="app"></div><div id="sheet"></div><div id="toast"></div>';
+    localStorage.clear();
+    S.user = { uid: 'u1' }; S.loaded = true; S.store = EMPTY(); S.mainStore = S.store; S.aw = 'main';
+    S.cfg = null; S.sub = null; S.cfgReady = true; S.subReady = true; S.offAdd = []; S.tab = 'home';
+    openSheet();
+    S.sh.pick = false; S.sh.kind = 'o'; S.sh.amt = '50'; S.sh.note = ''; drawSheet();
+  });
+
+  it('does not pick a category for the user', () => {
+    expect(document.querySelectorAll('.md .mdcat.on').length).toBe(0);
+    expect(document.getElementById('scatmsg')).toBeTruthy();
+  });
+
+  it('refuses to save before a category is chosen, and says so next to the grid', () => {
+    document.getElementById('ssave').click();
+    expect(S.store.e.length).toBe(0);
+    expect(document.getElementById('scatmsg').textContent).toBe('اختار تصنيف المصروف الأول.');
+  });
+
+  it('saves under the category the user picks', () => {
+    document.querySelector('[data-sc="move"]').click();
+    expect(document.querySelectorAll('.md .mdcat.on').length).toBe(1);
+    document.getElementById('ssave').click();
+    expect(S.store.e.length).toBe(1);
+    expect(S.store.e[0].c).toBe('move');
   });
 });

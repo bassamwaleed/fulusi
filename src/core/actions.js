@@ -556,11 +556,13 @@ export function applyDigits() {
   S.digBusy = false;
 }
 
-export function openSheet() { S.qsAdd = null; let lc = 'food'; try { const v = localStorage.getItem('fulusi.lc'); if (CATS.some((c) => c.v === v)) lc = v; } catch (e) {}
+export function openSheet() { S.qsAdd = null;
   // The picker dial always opens; drawSheet0 lifts it above the empty card's own
   // "سجّل أول حركة" button so it never covers it.
   // No autofocus on the amount: it opened the keyboard over the save bar before the user asked.
-  S.sh = { pick: true, kind: 'o', auto: true, cat: lc, goal: 0, date: ymd(new Date()),  amt: '', note: '', sub: 0, adding: false, nl: '', ng: '' }; drawSheet(); }
+  // No category is picked for the user: the sheet opens with none and saving asks for one, so
+  // an old choice is never saved under a new expense by accident.
+  S.sh = { pick: true, kind: 'o', auto: true, cat: '', goal: 0, date: ymd(new Date()),  amt: '', note: '', sub: 0, adding: false, nl: '', ng: '' }; drawSheet(); }
 
 export function closeSheet() { S.sh = null; drawSheet(); try { const b = $('#qsms'); if (b) { b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); } } catch (e) {} }
 
@@ -642,7 +644,8 @@ export function addCustomCat(name, b) {
 export function mdHtml() {
   const cats = CATS.map((c) => `<button type="button" class="mdcat ${c.v === S.sh.cat ? 'on' : ''}" data-sc="${c.v}">${ic(c.v)}<span>${esc(c.l)}</span></button>`).join('') + '<button type="button" class="mdcat" id="newcat">' + ic('plus') + '<span>تصنيف جديد</span></button>';
   let det = '';
-  if (S.sh.cat === 'save') det = '<div class="mdhint">ادخار بدون فروع. اختار الهدف تحت.</div>';
+  if (!S.sh.cat) det = '<div class="mdhint">اختار التصنيف اللي المصروف يتحسب عليه.</div>';
+  else if (S.sh.cat === 'save') det = '<div class="mdhint">ادخار بدون فروع. اختار الهدف تحت.</div>';
   else {
     const bs = subList(S.sh.cat);
     det = `<div class="subhead"><b>${esc(catLabel(S.sh.cat))}</b><small>فرع (اختياري)</small></div><div class="mdb">` + bs.map((b) => `<button type="button" class="sbtn ${b.i === S.sh.sub ? 'on' : ''}" data-sub="${b.i}">${ic(b.g || S.sh.cat)}<span>${esc(b.l)}</span></button>`).join('') + `<button type="button" class="sbtn snew" id="snew">${ic('plus')}<span>فرع جديد</span></button></div>`;
