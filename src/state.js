@@ -223,6 +223,12 @@ S.admQ = '';
 S.admUQ = '';
 S.admUPage = 0;
 S.admUid = '';
+S.admEnts = null;
+S.admEntCur = null;
+S.admEntEnd = false;
+S.admEntBusy = false;
+S.admEntErr = '';
+S.admEntN = 50;
 
 S.admSec = '';
 

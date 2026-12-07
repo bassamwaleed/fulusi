@@ -9,7 +9,7 @@ import { accDelHtml, bindAccDel, rbKey } from '../core/reports.js';
 import { dfmt } from '../core/notify.js';
 import { VER, LR } from '../core/entries.js';
 import { effIOS, installedMode, iosTipHidden, GCSS, render } from '../core/render.js';
-import { setDoc, doc, collection, serverTimestamp, getDocs, deleteDoc, updateDoc } from '../firebase.js';
+import { setDoc, doc, collection, serverTimestamp, getDocs, deleteDoc, updateDoc, query, orderBy, limit, startAfter } from '../firebase.js';
 
 export function settingsView() {
   checkAdmin();
@@ -260,6 +260,8 @@ export function admAccounts() {
 
 const admName = (a) => a.email || a.id.slice(0, 8);
 // Arabic count for entries: 1 => حركة واحدة, 2 => حركتين, 3-10 => حركات, else حركة.
+// Stat-card value: keeps the number and the currency on one line at 360px.
+const bigNum = (v) => `<b dir="ltr" style="white-space:nowrap;font-size:${String(v).length > 9 ? '13px' : String(v).length > 7 ? '15px' : '17px'}">${v}</b>`;
 const nAr = (n) => (n === 1 ? 'حركة واحدة' : n === 2 ? 'حركتين' : n <= 10 ? n + ' حركات' : n.toLocaleString('en-US') + ' حركة');
 
 export function lifeSecHtml() {
@@ -298,7 +300,7 @@ export function usersSecHtml() {
   const day = (n) => n.toLocaleString('en-US');
   const signed = (n) => all.filter((a) => signedIn(a, n)).length;
   return `<section><p class="eyebrow">الإدارة</p><h2>الحسابات</h2>
-  <div class="adm-st"><div><b>${all.length}</b><small>إجمالي الحسابات</small></div><div><b>${day(moves)}</b><small>إجمالي الحركات</small></div><div><b>${lifeN}</b><small>مفعّل مدى الحياة</small></div><div><b>${online}</b><small>متصل دلوقتي</small></div></div>
+  <div class="adm-st"><div><b>${all.length}</b><small>إجمالي الحسابات</small></div><div>${bigNum(day(moves))}<small>إجمالي الحركات</small></div><div><b>${lifeN}</b><small>مفعّل مدى الحياة</small></div><div><b>${online}</b><small>متصل دلوقتي</small></div></div>
   <div class="adm-st"><div><b>${all.filter((a) => inLast(a, 1)).length}</b><small>نشط آخر 24 ساعة</small></div><div><b>${all.filter((a) => inLast(a, 7)).length}</b><small>نشط آخر 7 أيام</small></div><div><b>${all.filter((a) => inLast(a, 30)).length}</b><small>نشط آخر 30 يوم</small></div><div><b dir="ltr">${signed(7)} / ${signed(30)}</b><small>تسجيلات 7 / 30 يوم</small></div></div>
   ${!uDocs.length ? '<p class="sub bad" style="font-size:13px">مفيش مستندات مستخدمين مقروءة، فالأرقام والقايمة ناقصة.</p>' : ''}
   <label for="uq">دور بالإيميل أو رقم الحساب</label><input id="uq" type="text" dir="ltr" placeholder="name@example.com" value="${esc(S.admUQ)}">
@@ -496,8 +498,12 @@ export function adminView() {
   $q('#bq').oninput = () => { S.admQ = $q('#bq').value; render(); };
   $q('#uq').oninput = () => { S.admUQ = $q('#uq').value; S.admUPage = 0; render(); };
   document.querySelectorAll('[data-upage]').forEach((b) => b.onclick = () => { S.admUPage = Math.max(0, +b.dataset.upage || 0); render(); });
-  document.querySelectorAll('[data-uacc]').forEach((b) => b.onclick = () => { S.admUid = b.dataset.uacc; render(); });
-  const ub = $q('[data-uback]'); if (ub) ub.onclick = () => { S.admUid = ''; render(); };
+  document.querySelectorAll('[data-uacc]').forEach((b) => b.onclick = () => {
+    S.admUid = b.dataset.uacc; S.admEnts = null; S.admEntCur = null; S.admEntEnd = false; S.admEntErr = ''; S.admEntN = 50;
+    render(); admEntMore(S.admUid);
+  });
+  const ub = $q('[data-uback]'); if (ub) ub.onclick = () => { S.admUid = ''; S.admEnts = null; S.admEntCur = null; render(); };
+  const ue = $q('[data-uent]'); if (ue) ue.onclick = () => { S.admEntN += 50; render(); admEntMore(S.admUid); };
   $q('#bsend').onclick = () => { const t = $q('#btt').value.trim(), m = $q('#btb').value.trim(), to = $q('#bto').value; if (!t || !m) { S.admMsg = 'اكتب العنوان والرسالة.'; return render(); } let targets = null, label = 'لكل المستخدمين؟'; if (to === 'seg:trial') { targets = rows.filter((x) => stTxt(x)[1] === 'tr').map((x) => x.id); label = 'لللي في التجربة (' + targets.length + ')؟'; } else if (to === 'seg:expired') { targets = rows.filter((x) => stTxt(x)[1] === 'bad').map((x) => x.id); label = 'لللي خلصت تجربتهم (' + targets.length + ')؟'; } else if (to === 'seg:active') { targets = rows.filter((x) => x.plan === 'active').map((x) => x.id); label = 'للمشتركين (' + targets.length + ')؟'; } else if (to !== 'all') { targets = [to]; label = 'للمستخدم ده؟'; } if (targets && !targets.length) { S.admMsg = 'الشريحة دي فاضية، مفيش حد فيها.'; return render(); } if (!confirm('تبعت الإشعار ' + label)) return; admDo(async () => { const list = targets || ['all']; for (const uid of list) { await setDoc(doc(collection(S.db, 'bc')), { t: t.slice(0, 60), b: m.slice(0, 160), to: uid, at: serverTimestamp(), done: 0 }); } admLog('إشعار يدوي', to === 'all' ? 'الكل' : (targets.length + ' مستخدم')); S.fastMsg = false; }, () => S.fastMsg ? '' : 'اتسجل، هيوصل مع أقرب دورة إرسال (لحد ساعتين) ✓'); };
   bindLifeAdmin();
   bindReqAdmin();
@@ -520,6 +526,7 @@ export function adminView() {
 // ---- account detail (read-only) -------------------------------------------------
 // The summary comes from the users doc the admin already reads: the entries array for
 // accounts that still keep it, and the per-month summary for accounts that were migrated.
+// The moves themselves come from users/{uid}/entries, 50 at a time.
 const dmy = (v) => { const p = String(v || '').split('-'); return p.length >= 3 ? String(p[2]).padStart(2, '0') + '/' + p[1] + '/' + p[0] : p.length === 2 ? p[1] + '/' + p[0] : '—'; };
 
 const eSum = (arr) => {
@@ -533,13 +540,45 @@ const eSum = (arr) => {
 const mSum = (u) => {
   const ms = u['msum.main'] || (u.msum && u.msum.main) || {};
   const keys = Object.keys(ms).sort();
-  const t = { n: 0, inc: 0, out: 0, save: 0, first: keys[0] || '', last: keys[keys.length - 1] || '' };
-  keys.forEach((k) => { const m = ms[k] || {}; t.n += +(m.n || 0); t.inc += +(m.i || 0); t.out += +(m.o || 0); t.save += +(m.s || 0); });
+  const t = { n: 0, inc: 0, out: 0, save: 0, first: keys[0] || '', last: keys[keys.length - 1] || '', months: [] };
+  keys.forEach((k) => { const m = ms[k] || {}; const n = +(m.n || 0); t.n += n; t.inc += +(m.i || 0); t.out += +(m.o || 0); t.save += +(m.s || 0); t.months.push({ k, n, i: +(m.i || 0), o: +(m.o || 0) }); });
   return t;
 };
 
 const entTitle = (x) => (x.k === 'i' ? 'دخل' : x.c === 'save' ? 'ادخار' : catLabel(x.c));
 const entRow = (x) => `<div class="adm-u"><div><b dir="ltr" style="text-align:right">${x.k === 'i' ? '+' : '−'}${fmt(+x.a || 0)}</b><small>${entTitle(x)}${x.n ? ' · ' + esc(x.n) : ''}</small><small>${dmy(String(x.m || '') + '-' + String(x.d || ''))}</small></div></div>`;
+
+// First page of moves. Accounts that still carry the entries array read it from the users
+// doc (no extra reads); migrated ones read 50 at a time from the subcollection.
+function admEntMore(uid) {
+  const u = (S.admX.users || []).find((x) => x.id === uid) || {};
+  if (Array.isArray(u.e)) return;
+  if (S.admEntBusy || S.admEntEnd) return;
+  S.admEntBusy = true; render();
+  const base = collection(S.db, 'users', uid, 'entries');
+  const q = S.admEntCur ? query(base, orderBy('i', 'desc'), startAfter(S.admEntCur), limit(50)) : query(base, orderBy('i', 'desc'), limit(50));
+  getDocs(q).then((sn) => {
+    if (S.admUid !== uid) { S.admEntBusy = false; return; }
+    S.admEnts = (S.admEnts || []).concat(sn.docs.map((d) => ({ id: d.id, ...d.data() })));
+    S.admEntCur = sn.docs[sn.docs.length - 1] || null;
+    S.admEntEnd = sn.size < 50;
+    S.admEntBusy = false; render();
+  }).catch((e) => {
+    if (S.admUid !== uid) { S.admEntBusy = false; return; }
+    S.admEntErr = e && e.code === 'permission-denied' ? 'مش مسموح للأدمن يقرا حركات المستخدم ده.' : 'مش قدرت أقرا الحركات.';
+    S.admEntEnd = true; S.admEntBusy = false; render();
+  });
+}
+
+// Category and month breakdown over the moves that are on screen, plus the average per day.
+function admAnalysis(rows) {
+  const cats = new Map();
+  rows.forEach((x) => { const k = entTitle(x), a = +x.a || 0; const c = cats.get(k) || { k, n: 0, a: 0 }; c.n++; c.a += a; cats.set(k, c); });
+  const top = [...cats.values()].sort((x, y) => y.n - x.n || y.a - x.a);
+  const months = new Map();
+  rows.forEach((x) => { const k = String(x.m || ''); if (!k) return; const m = months.get(k) || { k, n: 0, i: 0, o: 0 }; m.n++; if (x.k === 'i') m.i += +x.a || 0; else m.o += +x.a || 0; months.set(k, m); });
+  return { top, mrows: [...months.values()].sort((x, y) => (x.k < y.k ? 1 : -1)) };
+}
 
 export function accountDetailHtml() {
   const a = admAccounts().find((x) => x.id === S.admUid);
@@ -547,21 +586,41 @@ export function accountDetailHtml() {
   const u = (S.admX.users || []).find((x) => x.id === S.admUid) || {};
   const hasE = Array.isArray(u.e);
   const t = hasE ? eSum(u.e) : mSum(u);
-  const list = hasE ? u.e.slice().sort((x, y) => (+y.i || 0) - (+x.i || 0)).slice(0, 50) : [];
+  const all = hasE ? u.e.slice().sort((x, y) => (+y.i || 0) - (+x.i || 0)) : (S.admEnts || []);
+  const list = all.slice(0, S.admEntN || 50);
   const shown = list.length;
-  const more = t.n > shown ? `<p class="sub" style="font-size:13px;margin:6px 0 0">فيه ${t.n.toLocaleString('en-US')} حركة، بتشوف آخر ${shown}.</p>` : '';
-  const body = hasE
-    ? (list.map(entRow).join('') || '<p class="sub">مفيش حركات.</p>') + more
-    : '<p class="sub" style="font-size:13px">حركات الحساب ده محفوظة في مستندات منفصلة، والأدمن مش مسموح له يقراها دلوقتي. الأرقام فوق من ملخّص الشهور اللي في مستند المستخدم.</p>';
+  const more = t.n > shown;
+  const ds = list.map((x) => String(x.m || '') + '-' + String(x.d || 0).padStart(2, '0')).filter((v) => v.length > 4).sort();
+  const span = ds.length > 1 ? Math.max(1, Math.round((Date.parse(ds[ds.length - 1] + 'T00:00:00') - Date.parse(ds[0] + 'T00:00:00')) / 86400000) + 1) : (t.months && t.months.length ? t.months.length * 30 : 0);
+  const an = admAnalysis(list);
+  const perDay = span > 0 ? (t.n / span).toFixed(1) : '—';
+  const noneMsg = `<p class="sub" style="font-size:13px">مفيش حركات متاحة للعرض في مستندات الحركات. الأرقام فوق من ملخّص الشهور اللي في مستند المستخدم.</p>`;
+  const moveBody = S.admEntErr
+    ? `<p class="sub bad" style="font-size:13px">${esc(S.admEntErr)}</p>`
+    : shown
+      ? list.map(entRow).join('')
+        + (more ? `<p class="sub" style="font-size:13px;margin:6px 0 0">فيه ${t.n.toLocaleString('en-US')} حركة، بتشوف ${shown}.</p><button class="btn ghost" type="button" data-uent="1" ${S.admEntBusy ? 'disabled' : ''}>${S.admEntBusy ? 'بيتحمّل…' : 'حمّل أكتر'}</button>`
+          : `<p class="sub" style="font-size:13px;margin:6px 0 0">فيه ${t.n.toLocaleString('en-US')} حركة، ودي كلها.</p>`)
+      : (t.n ? noneMsg : '<p class="sub">مفيش حركات.</p>');
+  const catRows = an.top.slice(0, 8).map((c) => `<div class="adm-u"><div><b>${esc(c.k)}</b><small>${c.n} حركة · ${fmt(c.a)}</small></div></div>`).join('');
+  const monRows = an.mrows.slice(0, 12).map((m) => `<div class="adm-u"><div><b dir="ltr" style="text-align:right">${dmy(m.k)}</b><small>${m.n} حركة · دخل ${fmt(m.i)} · مصروف ${fmt(m.o)}</small></div></div>`).join('');
+  const top3 = an.top.slice(0, 3).map((c) => c.k).join('، ');
   return `<section>
   <button class="btn ghost" type="button" data-uback="1" style="margin:0 0 10px">رجوع للحسابات</button>
   <p class="eyebrow">الإدارة · حساب</p>
   <h2 dir="ltr" style="text-align:right">${esc(admName(a))}</h2>
   ${a.name ? `<p class="sub" style="margin:0 0 6px">${esc(a.name)}</p>` : ''}
-  <p class="sub" style="font-size:13px;margin:0 0 10px">${a.lt > 0 || a.life ? '<span class="tag ok">مدى الحياة</span> ' : ''}${a.plan ? '· الخطة: ' + esc(a.plan) : '· مفيش خطة'}${a.emig ? ' · مترحّل' : ''}${a.hasUser ? '' : ' · مفيش مستند'}</p>
-  <div class="adm-st"><div><b>${t.n.toLocaleString('en-US')}</b><small>عدد الحركات</small></div><div><b>${fmt(t.inc)}</b><small>إجمالي الدخل</small></div><div><b>${fmt(t.out)}</b><small>إجمالي المصروف</small></div><div><b>${fmt(t.save)}</b><small>إجمالي الادخار</small></div></div>
+  <p class="sub" style="font-size:13px;margin:0 0 10px">${[a.lt > 0 || a.life ? '<span class="tag ok">مدى الحياة</span>' : '', a.plan ? 'الخطة: ' + esc(a.plan) : 'مفيش خطة', a.emig ? 'مترحّل' : '', a.hasUser ? '' : 'مفيش مستند'].filter(Boolean).join(' · ')}</p>
+  <div class="adm-st"><div>${bigNum(t.n.toLocaleString('en-US'))}<small>عدد الحركات</small></div><div>${bigNum(fmt(t.inc))}<small>إجمالي الدخل</small></div><div>${bigNum(fmt(t.out))}<small>إجمالي المصروف</small></div><div>${bigNum(fmt(t.save))}<small>إجمالي الادخار</small></div></div>
   <p class="sub" style="font-size:13px;margin:8px 0 0">${hasE ? 'أول حركة ' + dmy(t.first) + ' · آخر حركة ' + dmy(t.last) : 'أول شهر ' + dmy(t.first) + ' · آخر شهر ' + dmy(t.last)}</p>
   <p class="sub" style="font-size:13px;margin:4px 0 0">سجّل ${dfmt(a.start)} · آخر نشاط ${dfmt(a.act)}</p>
-  <section><p class="eyebrow">الحركات</p>${body}</section>
+  <section><p class="eyebrow">الحركات</p>${moveBody}</section>
+  ${shown ? `<section><p class="eyebrow">تحليل</p>
+  <div class="adm-st"><div>${bigNum(perDay)}<small>حركة في اليوم</small></div><div>${bigNum(String(an.top.length))}<small>عدد التصنيفات</small></div><div>${bigNum(String(t.months ? t.months.length : an.mrows.length))}<small>عدد الشهور</small></div><div>${bigNum(String(an.top[0] ? an.top[0].n : 0))}<small>أكبر تصنيف</small></div></div>
+  ${top3 ? `<p class="sub" style="font-size:13px;margin:8px 0 0">أكتر 3 تصنيفات: ${esc(top3)}</p>` : ''}
+  <p class="sub" style="font-size:13px;margin:4px 0 0">التحليل على ${shown} حركة من ${t.n.toLocaleString('en-US')}${more ? ' (اللي اتحمّلت)' : ''}.</p>
+  <p class="eyebrow" style="margin-top:10px">بالتصنيف</p>${catRows || '<p class="sub">مفيش.</p>'}
+  <p class="eyebrow" style="margin-top:10px">بالشهور</p>${monRows || '<p class="sub">مفيش.</p>'}
+  </section>` : ''}
 </section>`;
 }
