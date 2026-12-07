@@ -87,3 +87,11 @@ describe('mobile: touch targets', () => {
     expect(css).toMatch(/\.chip,\.wdi,\.acr,\.link,\[data-qk\][^{]*\{min-height:44px/);
   });
 });
+
+describe('login: links row', () => {
+  it('lays the sign-in links in a wrapped row instead of a tall column', () => {
+    const code = src('core/ui-shell.js');
+    expect(code).toMatch(/\.a2-links\{[^}]*flex-wrap:wrap[^}]*gap:4px 18px/);
+    expect(code).not.toMatch(/\.a2-links\{[^}]*flex-direction:column/);
+  });
+});
