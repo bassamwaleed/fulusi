@@ -229,6 +229,9 @@ S.admEntEnd = false;
 S.admEntBusy = false;
 S.admEntErr = '';
 S.admEntN = 50;
+S.admEntCounts = {};
+S.admCntBusy = false;
+S.admCntDone = false;
 
 S.admSec = '';
 

@@ -9,7 +9,7 @@ import { accDelHtml, bindAccDel, rbKey } from '../core/reports.js';
 import { dfmt } from '../core/notify.js';
 import { VER, LR } from '../core/entries.js';
 import { effIOS, installedMode, iosTipHidden, GCSS, render } from '../core/render.js';
-import { setDoc, doc, collection, serverTimestamp, getDocs, deleteDoc, updateDoc, query, orderBy, limit, startAfter } from '../firebase.js';
+import { setDoc, doc, collection, serverTimestamp, getDocs, deleteDoc, updateDoc, query, orderBy, limit, startAfter, getCountFromServer } from '../firebase.js';
 
 export function settingsView() {
   checkAdmin();
@@ -239,7 +239,8 @@ const movesOf = (u) => {
 export function admAccounts() {
   const idx = (arr) => { const m = new Map(); (arr || []).forEach((x) => m.set(x.id, x)); return m; };
   const U = idx(S.admX.users), L = idx(S.admX.life), P = idx(S.admX.pres), T = idx(S.admX.stats), SB = idx(S.allSubs);
-  const ids = new Set([...U.keys(), ...L.keys(), ...SB.keys()]);
+  // an account is a uid that has a users doc or a subs doc; life/presence/stats alone are not accounts
+  const ids = new Set([...U.keys(), ...SB.keys()]);
   return [...ids].map((id) => {
     const u = U.get(id) || {}, l = L.get(id) || {}, p = P.get(id) || {}, s = SB.get(id) || {}, t = T.get(id) || {};
     const lt = +u.lt || 0;
@@ -248,7 +249,10 @@ export function admAccounts() {
       act: Math.max(msOf(u.updatedAt), msOf(p.last), msOf(s.last), msOf(t.last)),
       email: String(l.email || s.email || u.email || ''),
       name: String(u.nm || u.name || l.name || ''),
-      entries: movesOf(u),
+      eLen: Array.isArray(u.e) ? u.e.length : 0,
+      msumN: movesOf(u),
+      entries: (Array.isArray(u.e) ? u.e.length : 0) || (S.admEntCounts[id] != null ? S.admEntCounts[id] : movesOf(u)),
+      counted: S.admEntCounts[id] != null,
       start: msOf(s.start),
       emig: u.emig === 1,
       hasUser: U.has(id),
@@ -281,6 +285,25 @@ export function lifeSecHtml() {
 </section>`;
 }
 
+// Real move counts: the entries subcollection has no cheap length, so each account gets
+// one count() call (billed as one read per 1000 docs). Accounts that still carry the
+// entries array are counted from it and need no call.
+function admLoadCounts() {
+  if (S.admCntBusy || S.admCntDone) return;
+  const todo = admAccounts().filter((a) => a.hasUser && !a.eLen && S.admEntCounts[a.id] == null);
+  if (!todo.length) { S.admCntDone = true; return; }
+  S.admCntBusy = true;
+  let i = 0;
+  const step = () => {
+    const batch = todo.slice(i, i + 6); i += 6;
+    if (!batch.length) { S.admCntBusy = false; S.admCntDone = true; render(); return; }
+    Promise.all(batch.map((a) => getCountFromServer(collection(S.db, 'users', a.id, 'entries'))
+      .then((sn) => { S.admEntCounts[a.id] = sn.data().count; })
+      .catch(() => { S.admEntCounts[a.id] = null; }))).then(() => { render(); step(); });
+  };
+  step();
+}
+
 export function usersSecHtml() {
   if (S.admSec !== 'users') return '';
   if (S.admUid) return accountDetailHtml();
@@ -289,7 +312,7 @@ export function usersSecHtml() {
   const now = Date.now(), D = 864e5;
   const inLast = (a, days) => a.act > 0 && now - a.act <= days * D;
   const signedIn = (a, days) => a.start > 0 && now - a.start <= days * D;
-  const moves = uDocs.reduce((t, u) => t + movesOf(u), 0);
+  const moves = all.reduce((t, a) => t + a.entries, 0);
   const lifeN = all.filter((a) => a.lt > 0 || a.life).length;
   const online = (S.admX.pres || []).filter((p) => { const m = msOf(p.last); return m && now - m < 660000; }).length;
   const q = S.admUQ.trim().toLowerCase();
@@ -303,8 +326,9 @@ export function usersSecHtml() {
   <div class="adm-st"><div><b>${all.length}</b><small>إجمالي الحسابات</small></div><div>${bigNum(day(moves))}<small>إجمالي الحركات</small></div><div><b>${lifeN}</b><small>مفعّل مدى الحياة</small></div><div><b>${online}</b><small>متصل دلوقتي</small></div></div>
   <div class="adm-st"><div><b>${all.filter((a) => inLast(a, 1)).length}</b><small>نشط آخر 24 ساعة</small></div><div><b>${all.filter((a) => inLast(a, 7)).length}</b><small>نشط آخر 7 أيام</small></div><div><b>${all.filter((a) => inLast(a, 30)).length}</b><small>نشط آخر 30 يوم</small></div><div><b dir="ltr">${signed(7)} / ${signed(30)}</b><small>تسجيلات 7 / 30 يوم</small></div></div>
   ${!uDocs.length ? '<p class="sub bad" style="font-size:13px">مفيش مستندات مستخدمين مقروءة، فالأرقام والقايمة ناقصة.</p>' : ''}
+  ${S.admCntBusy ? '<p class="sub" style="font-size:13px;margin:4px 0 0">بيتحمّل عدد الحركات…</p>' : ''}
   <label for="uq">دور بالإيميل أو رقم الحساب</label><input id="uq" type="text" dir="ltr" placeholder="name@example.com" value="${esc(S.admUQ)}">
-  <p class="sub" style="font-size:13px;margin:6px 0 0">آخر نشاط = أحدث تاريخ مسجّل في بيانات الحساب. تاريخ التسجيل = بداية الاشتراك. عدد الحركات = طول قايمة الحركات، وللحسابات المترحّلة = مجموع ملخّص الشهور.</p>
+  <p class="sub" style="font-size:13px;margin:6px 0 0">آخر نشاط = أحدث تاريخ مسجّل في بيانات الحساب. تاريخ التسجيل = بداية الاشتراك. عدد الحركات = عدد مستندات الحركات المحفوظة للحساب.</p>
   <section><p class="eyebrow">${q ? 'نتيجة البحث (' + hit.length + ' من ' + all.length + ')' : 'كل الحسابات (' + all.length + ')'}</p>${shown.map((a) => `<div class="adm-u" data-uacc="${a.id}"><div><b dir="ltr">${esc(admName(a))}</b>${a.name && a.email ? ' · ' + esc(a.name) : ''}${a.lt > 0 || a.life ? ' <span class="tag ok">مدى الحياة</span>' : ''}<small>سجّل ${dfmt(a.start)} · ${a.lt > 0 ? 'مفعّل ' + dfmt(a.lt) : a.life ? 'مفعّل ' + dfmt(a.at) : 'مش مفعّل'}</small><small>${nAr(a.entries)} · آخر نشاط ${dfmt(a.act)}${a.emig ? ' · مترحّل' : ''}</small></div></div>`).join('') || '<p class="sub">مفيش حسابات لسه.</p>'}</section>
   ${pages > 1 ? `<div class="srow2" style="margin-top:8px"><button class="btn ghost" type="button" data-upage="${page - 1}" ${page <= 0 ? 'disabled' : ''}>السابق</button><button class="btn ghost" type="button" data-upage="${page + 1}" ${page >= pages - 1 ? 'disabled' : ''}>التالي</button></div><p class="sub" style="text-align:center;font-size:13px;margin:6px 0 0">صفحة ${page + 1} من ${pages}</p>` : ''}
 </section>`;
@@ -498,6 +522,7 @@ export function adminView() {
   $q('#bq').oninput = () => { S.admQ = $q('#bq').value; render(); };
   $q('#uq').oninput = () => { S.admUQ = $q('#uq').value; S.admUPage = 0; render(); };
   document.querySelectorAll('[data-upage]').forEach((b) => b.onclick = () => { S.admUPage = Math.max(0, +b.dataset.upage || 0); render(); });
+  if (S.admSec === 'users' && !S.admUid) admLoadCounts();
   document.querySelectorAll('[data-uacc]').forEach((b) => b.onclick = () => {
     S.admUid = b.dataset.uacc; S.admEnts = null; S.admEntCur = null; S.admEntEnd = false; S.admEntErr = ''; S.admEntN = 50;
     render(); admEntMore(S.admUid);
@@ -586,6 +611,7 @@ export function accountDetailHtml() {
   const u = (S.admX.users || []).find((x) => x.id === S.admUid) || {};
   const hasE = Array.isArray(u.e);
   const t = hasE ? eSum(u.e) : mSum(u);
+  if (!hasE && S.admEntCounts[S.admUid] != null) t.n = S.admEntCounts[S.admUid];
   const all = hasE ? u.e.slice().sort((x, y) => (+y.i || 0) - (+x.i || 0)) : (S.admEnts || []);
   const list = all.slice(0, S.admEntN || 50);
   const shown = list.length;
