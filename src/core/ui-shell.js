@@ -29,8 +29,8 @@ export function drawSheet0() {
   el.innerHTML = `<div class="scrim" id="scrim"></div><div class="sheet" role="dialog" aria-label="تسجيل حركة"><div class="grab"></div>${XCSS()}${XH(S.sh.kind === 'i' ? 'تسجيل دخل' : (S.sh.cat === 'save' ? 'تسجيل ادخار' : 'تسجيل مصروف'))}
   ${smsHtml()}
   ${S.sh.wg ? '' : `<div class="chips" style="margin:0 0 6px"><span class="dtag w" style="font-weight:700">${S.sh.kind === 'i' ? 'دخل' : 'مصروف'}</span><button type="button" class="chip" data-sk="${S.sh.kind === 'i' ? 'o' : 'i'}">غيّر لـ ${S.sh.kind === 'i' ? 'مصروف' : 'دخل'}</button></div>`}
-  <div class="amtbox"><input id="samt" class="amt" type="text" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(S.sh.amt)}"><span>جنيه</span></div>
-  <p class="msg bad" id="samtmsg" style="margin:0 0 4px;min-height:18px">${bigAmt(S.sh.amt) ? BIG_MSG : ''}</p>
+  <div class="amtbox"><input id="samt" class="amt${bigAmt(S.sh.amt) ? ' bad' : ''}" type="text" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(S.sh.amt)}"${bigAmt(S.sh.amt) ? ' aria-invalid="true"' : ''}><span>جنيه</span></div>
+  <p class="msg bad" id="samtmsg" aria-live="polite" style="margin:0 0 4px;min-height:18px">${bigAmt(S.sh.amt) ? BIG_MSG : ''}</p>
   <div class="chips qamt">${[10, 20, 50, 100, 200].map((v) => `<button type="button" class="chip ${String(S.sh.amt) === String(v) ? 'on' : ''}" data-qamt="${v}">${v}</button>`).join('')}</div>
   ${S.sh.kind === 'o' ? mdHtml() + '<p class="msg bad" id="scatmsg" aria-live="polite"></p>' : incHtml()}
   ${goalChips}
@@ -47,7 +47,10 @@ export function drawSheet0() {
   document.querySelectorAll('[data-qsadd]').forEach((b) => b.onclick = () => { keepSheet(); S.qsAdd = 'sheet'; drawSheet(); setTimeout(() => { const q = $('#qsn'); if (q) q.focus(); }, 50); });
   if ($('#qsno')) $('#qsno').onclick = () => { keepSheet(); S.qsAdd = null; drawSheet(); };
   if ($('#qsok')) $('#qsok').onclick = () => { keepSheet(); const f = qsCreate(); if (!f) return; S.sh.fa = f.i; S.qsAdd = null; save({ ...S.store, fa: [...S.store.fa, f] }); drawSheet(); };
-  if ($('#samt')) $('#samt').addEventListener('input', () => { const w = $('#swarn'); if (w && S.sh && S.sh.kind === 'o') w.innerHTML = srcWarn(S.sh.fa === undefined ? defSrc() : S.sh.fa, num($('#samt').value)); const m2 = $('#samtmsg'); if (m2) m2.textContent = bigAmt($('#samt').value) ? BIG_MSG : ''; const m3 = $('#smsg2'); if (m3 && m3.textContent === BIG_MSG) m3.textContent = ''; });
+  // Every amount complaint lands on the line under the field the user is typing in.
+  const amtErr = (t) => { const m = $('#samtmsg'); if (m) m.textContent = t; const i = $('#samt'); if (i) { i.classList.add('bad'); i.setAttribute('aria-invalid', 'true'); try { i.focus(); } catch (e) {} } };
+  const amtClear = () => { const i = $('#samt'); if (!i) return; const big = bigAmt(i.value); i.classList.toggle('bad', big); if (!big) i.removeAttribute('aria-invalid'); const m = $('#samtmsg'); if (m && !big) m.textContent = ''; };
+  if ($('#samt')) $('#samt').addEventListener('input', () => { const w = $('#swarn'); if (w && S.sh && S.sh.kind === 'o') w.innerHTML = srcWarn(S.sh.fa === undefined ? defSrc() : S.sh.fa, num($('#samt').value)); const m2 = $('#samtmsg'); if (m2) m2.textContent = bigAmt($('#samt').value) ? BIG_MSG : ''; const m3 = $('#smsg2'); if (m3 && m3.textContent === BIG_MSG) m3.textContent = ''; amtClear(); });
   document.querySelectorAll('[data-sk]').forEach((b) => b.onclick = () => { keepSheet(); S.sh.kind = b.dataset.sk; drawSheet(); });
   document.querySelectorAll('[data-sc]').forEach((b) => b.onclick = () => { keepSheet(); S.sh.cat = b.dataset.sc; S.sh.auto = false; S.sh.sub = 0; S.sh.adding = false; drawSheet(); });
   const sn2 = $('#snote'); if (sn2) sn2.addEventListener('input', () => { if (!S.sh || !S.sh.auto || S.sh.kind !== 'o' || S.sh.cat === 'save') return; const g = guessCat(sn2.value); if (g && g !== S.sh.cat) { const v = sn2.value, c0 = sn2.selectionStart; keepSheet(); S.sh.cat = g; S.sh.sub = 0; drawSheet(); const n = $('#snote'); if (n) { n.focus(); try { n.setSelectionRange(c0, c0); } catch (e) {} } } });
@@ -72,8 +75,8 @@ export function drawSheet0() {
   $('#ssave').onclick = () => {
     keepSheet(); if (S.sh.kind === 'o' && S.sh.auto && S.sh.cat !== 'save') { const g = guessCat(S.sh.note); if (g) S.sh.cat = g; }
     if (S.sh.kind === 'o' && !S.sh.cat) { const m = $('#scatmsg'); if (m) m.textContent = 'اختار تصنيف المصروف الأول.'; const c = document.querySelector('.md .mdcat'); if (c) { try { c.scrollIntoView({ block: 'center' }); c.focus(); } catch (e) {} } return; }
-    if (bigAmt(S.sh.amt)) { const b1 = $('#samtmsg'); if (b1) b1.textContent = BIG_MSG; $('#smsg2').textContent = BIG_MSG; return; }
-    refreshClock(); const a = num(S.sh.amt); if (!a) { $('#smsg2').textContent = 'اكتب مبلغ أكبر من صفر.'; return; }
+    if (bigAmt(S.sh.amt)) { amtErr(BIG_MSG); $('#smsg2').textContent = BIG_MSG; return; }
+    refreshClock(); const a = num(S.sh.amt); if (!a) { amtErr('اكتب مبلغ أكبر من صفر.'); return; }
     const rn = roundNote(S.sh.amt);
     if (!dparse(S.sh.date)) { $('#smsg2').textContent = 'اكتب تاريخ صحيح.'; return; } const m = S.sh.date.slice(0, 7), d = +S.sh.date.slice(8, 10);
     const e = { i: S.store.nx, m, d, k: S.sh.kind, c: S.sh.kind === 'i' ? ((S.store.ic || []).some((i) => i.v === S.sh.isrc) ? S.sh.isrc : 'in') : S.sh.cat, a, n: S.sh.note.trim().slice(0, 30) };

@@ -46,6 +46,8 @@ textarea{font:12px/18px monospace;direction:ltr;text-align:left}
 .btn.ghost{background:transparent;color:var(--ink2);padding:6px 10px;min-height:36px;margin:0}
 .btn:disabled{opacity:.5}
 .msg{min-height:26px;margin:8px 0 0;color:var(--ink2)}
+.msg.bad{color:var(--red);font-weight:600}
+input.amt.bad{border-bottom-color:var(--red)!important}
 .note{border-inline-start:3px solid var(--line);padding:4px 14px;margin:20px 0;color:var(--ink2)}
 .warn{background:var(--sand);border-radius:10px;padding:12px 14px;margin:12px 0}
 .bar{height:12px;border-radius:6px;background:var(--line);overflow:hidden;display:flex;margin:8px 0}

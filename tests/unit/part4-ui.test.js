@@ -139,3 +139,40 @@ describe('the subscription copy says one thing in both places', () => {
     expect(cfg).not.toMatch(/نسخ احتياطي سحابي تلقائي/);
   });
 });
+
+describe('the amount error sits next to the amount', () => {
+  beforeEach(() => {
+    fbReset();
+    fbStub('runTransaction', async (db, fn) => fn({ get: async () => ({ exists: () => false, data: () => ({}) }), set: () => {}, update: () => {} }));
+    fbStub('setDoc', async () => {});
+    document.body.innerHTML = '<div id="app"></div><div id="sheet"></div><div id="toast"></div>';
+    localStorage.clear();
+    S.user = { uid: 'u1' }; S.loaded = true; S.store = EMPTY(); S.mainStore = S.store; S.aw = 'main';
+    S.cfg = null; S.sub = null; S.cfgReady = true; S.subReady = true; S.offAdd = []; S.tab = 'home';
+    openSheet();
+    S.sh.pick = false; S.sh.kind = 'o'; S.sh.auto = false; S.sh.cat = 'food'; S.sh.amt = ''; S.sh.note = 'غدا'; drawSheet();
+  });
+
+  it('says a zero amount under the field, not at the end of the sheet', () => {
+    document.getElementById('samt').value = '0';
+    document.getElementById('ssave').click();
+    expect(document.getElementById('samtmsg').textContent).toBe('اكتب مبلغ أكبر من صفر.');
+    expect(document.getElementById('samt').classList.contains('bad')).toBe(true);
+    expect(S.store.e.length).toBe(0);
+  });
+
+  it('clears the line as soon as the user types', () => {
+    document.getElementById('samt').value = '0';
+    document.getElementById('ssave').click();
+    const i = document.getElementById('samt');
+    i.value = '30';
+    i.dispatchEvent(new Event('input'));
+    expect(document.getElementById('samtmsg').textContent).toBe('');
+    expect(i.classList.contains('bad')).toBe(false);
+  });
+
+  it('paints that line and the field red', () => {
+    expect(css()).toMatch(/\.msg\.bad\{color:var\(--red\)/);
+    expect(css()).toMatch(/input\.amt\.bad\{border-bottom-color:var\(--red\)/);
+  });
+});
