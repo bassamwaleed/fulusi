@@ -272,3 +272,6 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
    الـpinch zoom بيفضل شغال (مفيش user-scalable=no في الـviewport). */
 button,a,input,select,textarea,summary,label,[role="button"],[data-open],[data-qk],[data-k]{touch-action:manipulation}
 @media (max-width:820px){input,select,textarea{font-size:16px}}
+
+/* أهداف لمس مريحة على الموبايل: أي حاجة بتتدوس ارتفاعها 44px على الأقل */
+.chip,.wdi,.acr,.link,[data-qk],.lact .btn,.hact .btn,.srow2 .btn,.dtags .dtag,.seg button{min-height:44px;display:inline-flex;align-items:center;justify-content:center}

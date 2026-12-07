@@ -80,3 +80,10 @@ describe('copy: part 4 text fixes', () => {
     expect(src('views/panels.js')).not.toMatch(/اكلك/);
   });
 });
+
+describe('mobile: touch targets', () => {
+  const css = fs.readFileSync(path.join(process.cwd(), 'src/style.css'), 'utf8');
+  it('gives tappable chips, links and row buttons a 44px minimum height', () => {
+    expect(css).toMatch(/\.chip,\.wdi,\.acr,\.link,\[data-qk\][^{]*\{min-height:44px/);
+  });
+});
