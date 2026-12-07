@@ -267,3 +267,8 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 .row .hact .btn{flex:none}
 .row .ri{min-width:0}
 .row .ri b{overflow-wrap:anywhere}
+
+/* موبايل: منع الزووم بتاع الدبل تاتش على أي حاجة بتتدوس، ومنع زووم التركيز على الحقول.
+   الـpinch zoom بيفضل شغال (مفيش user-scalable=no في الـviewport). */
+button,a,input,select,textarea,summary,label,[role="button"],[data-open],[data-qk],[data-k]{touch-action:manipulation}
+@media (max-width:820px){input,select,textarea{font-size:16px}}

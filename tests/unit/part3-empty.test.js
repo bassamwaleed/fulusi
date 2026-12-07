@@ -54,3 +54,18 @@ describe('empty home: one way in', () => {
     expect(code).toMatch(/احفظه كزر سريع» — وبعدها هتلاقيه هنا/);
   });
 });
+
+describe('mobile: no double-tap zoom', () => {
+  const css = fs.readFileSync(path.join(process.cwd(), 'src/style.css'), 'utf8');
+  it('sets touch-action manipulation on tappable elements', () => {
+    expect(css).toMatch(/button,a,input,select,textarea,summary,label,\[role="button"\]/);
+    expect(css).toMatch(/touch-action:manipulation/);
+  });
+  it('keeps input text at 16px on phones so iOS does not zoom on focus', () => {
+    expect(css).toMatch(/@media \(max-width:820px\)\{input,select,textarea\{font-size:16px\}\}/);
+  });
+  it('does not disable pinch zoom in the viewport meta', () => {
+    const html = fs.readFileSync(path.join(process.cwd(), 'index.html'), 'utf8');
+    expect(html).not.toMatch(/user-scalable=no|maximum-scale=1/);
+  });
+});
