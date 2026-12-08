@@ -36,12 +36,12 @@ export function addEntry(p) {
   let over = ''; if (p.kind === 'o' && p.cat !== 'save' && !(+p.back || 0) && when.m === S.THIS) { const s0 = stats(S.THIS); if (s0.total > 0) { const dim0 = new Date(S.now.getFullYear(), S.now.getMonth() + 1, 0).getDate(), left0 = dim0 - S.now.getDate() + 1, al = dailyAllow(s0, left0); if (p.amt > al) over = ' · ده أكتر من المسموح النهارده (' + fmt(Math.max(0, al)) + ')'; } }
   const sb1 = e.s ? subById(e.s) : null;
   toast('اتسجل: ' + fmt(p.amt) + ' · ' + (p.kind === 'i' ? 'دخل' : catLabel(p.cat) + (sb1 ? ' › ' + sb1.l : '')) + (p.note ? ' · ' + p.note : '') + (p.kind === 'o' ? budgetNote(p.cat, p.amt) + (e.s ? subBudgetNote(e.s, p.amt) : '') : '') + over);
-  save({ ...S.store, e: [...S.store.e, e], nx: S.store.nx + 1, fl: e.fa || S.store.fl });
+  save({ ...S.store, e: [...S.store.e, e], nx: S.store.nx + 1, fl: e.fa || S.store.fl, fn: 1 });
 }
 
 export const LOADER = (l) => '<div class="boot"><svg class="wl" viewBox="0 0 120 110" width="132" height="121" aria-hidden="true"><defs><clipPath id="wlc"><rect x="14" y="44" width="92" height="56" rx="12"/></clipPath></defs><g class="coin c1"><circle cx="46" cy="0" r="9"/><text x="46" y="4" text-anchor="middle">£</text></g><g class="coin c2"><circle cx="64" cy="0" r="9"/><text x="64" y="4" text-anchor="middle">£</text></g><g class="coin c3"><circle cx="82" cy="0" r="9"/><text x="82" y="4" text-anchor="middle">£</text></g><rect class="wb" x="14" y="44" width="92" height="56" rx="12"/><g clip-path="url(#wlc)"><rect class="wf" x="14" y="44" width="92" height="56"/></g><path class="wfl" d="M14 56 Q14 44 26 44 H94 Q106 44 106 56" fill="none"/><rect class="wt" x="78" y="62" width="34" height="22" rx="8"/><circle class="wd" cx="92" cy="73" r="3.5"/></svg><p class="bl">'+l+'</p></div>';
 
-export const VER = '0.1.33-pre';
+export const VER = '0.2.1';
 
 export const LOADLINES = ["فلوسك في أمان، لحظة ونرتّبها لك 💚","كل جنيه بيتحسب.. ثواني ونبدأ","بنجهّز محفظتك، ثواني وتبقى جاهزة","خطوة صغيرة النهارده، راحة بالك بكرة"];
 
@@ -221,7 +221,32 @@ const ntAsk = () => {
   } catch (e) { return ''; }
 };
 
+// The first-expense nudge: one card for an account that has not logged a single expense yet.
+// Closing it, or logging an expense, writes fn:1 on the account, so it is shown once and never
+// again on any device. In-app only: nothing is pushed and no service is called.
+const fnHasExpense = () => {
+  const any = (arr) => (arr || []).some((x) => x && x.k === 'o');
+  if (any(S.mainStore.e)) return true;
+  return (S.wl.x || []).some((w) => w && w.d && any(w.d.e));
+};
+
+const FN_CSS = '<style>.fnc{position:relative;background:var(--tealbg);border:1px solid var(--teal);border-radius:18px;padding:14px 16px;margin:8px 0 12px}.fnc>b{display:block;font-size:16px;padding-inline-end:28px}.fnc p{margin:2px 0 0;color:var(--ink2);font-size:13.5px;line-height:1.8}.fnc .btn{display:block;width:100%;margin-top:10px;background:var(--selbg);color:var(--seltx)}.fnc .fx{position:absolute;top:0;left:0;width:44px;height:44px;border:0;border-radius:50%;background:none;color:var(--ink2);font:inherit;font-size:16px;line-height:1;cursor:pointer}</style>';
+
+function fnCard() {
+  if (!S.user || S.store.fn || S.fnX) return '';
+  if (fnHasExpense()) return '';
+  return FN_CSS + '<div class="fnc" id="fnc"><button type="button" class="fx" id="fnx" aria-label="إغلاق التنبيه">✕</button><b>ابدأ بأول مصروف</b><p>مصروف واحد بس، وفلوسي يقولك فلوسك راحت فين وتقدر تصرف كام النهارده.</p><button type="button" class="btn" id="fnadd">سجّل أول مصروف</button></div>';
+}
+
+function fnClose() {
+  S.fnX = true;
+  S.mainStore = { ...S.mainStore, fn: 1 };
+  if (S.aw === 'main') S.store = S.mainStore;
+  commit(['main']);
+}
+
 export function homeView() {
+  const nudge = fnCard();
   const s = stats(S.THIS);
   const dim = new Date(S.now.getFullYear(), S.now.getMonth() + 1, 0).getDate(), left = dim - S.now.getDate() + 1;
   const todaySp = s.outs.filter((x) => x.d === S.now.getDate() && x.c !== 'save').reduce((t, x) => t + x.a, 0), rs = reservedSplit(), res = rs.fx + rs.sv, free = s.left - res, allow = Math.max(0, dailyAllow(s, left));
@@ -231,11 +256,11 @@ export function homeView() {
   const due = S.store.db.filter((x) => x.mo > 0 && debtRem(x) > 0 && !x.py.some((p) => p.m === S.THIS)).filter((x) => !x.dd || S.now.getDate() >= x.dd - 3);
   const recent = [...s.mine].sort((a, b) => b.d - a.d || b.i - a.i).slice(0, 4);
   shell(`${DCSS}
-  ${salCardHtml()}
+  ${salCardHtml()}${nudge}
   ${s.total > 0 ? `<div class="allow"><small>تقدر تصرف النهارده</small><b class="${allow > 0 ? '' : 'low'}">${fmt(allow)}</b>${allow > 0 ? '' : '<small class="lowt">وصلت لحد النهارده، خلّي الباقي للأيام الجاية</small>'}<small>صرفت النهارده ${fmt(todaySp)} · باقي ${left} يوم في الشهر</small>${res > 0 ? `<small>محجوز: ${fmt(res)}${rs.sv > 0 ? ' (فواتير وأقساط وثابت ' + fmt(rs.fx) + ' · ادخار ' + fmt(rs.sv) + ')' : ' للفواتير والأقساط والثابت القادم'}</small>` : ''}${free < 0 ? '<small class="bad">المتبقي مش كفاية للثابت والأقساط اللي جاية.</small>' : ''}</div>` : ''}
   ${offerHtml()}${adBannerHtml()}
   <form class="qline" id="qf" autocomplete="off"><input id="qin" type="text" placeholder="أو اكتب: صرفت 50 مواصلات" enterkeyhint="send">${SR ? `<button type="button" class="mic" id="qmic" aria-label="سجّل بصوتك">${ic('mic')}</button>` : ''}${smsOn() ? `<button type="button" class="mic" id="qsms" aria-label="الصق رسالة البنك" title="الصق رسالة البنك">${ic('clip')}</button>` : ''}<button type="submit" class="go">سجّل</button></form><p class="qhint" id="qmsg">اكتب أو اتكلم: «50 مواصلات» · أو دوس + تحت للتسجيل بالتفاصيل</p><div id="qprev"></div>
-  ${!S.store.e.length ? emptyCard('أول يوم في فلوسي', 'لسه مفيش حركات في المحفظة دي. اكتب أول مصروف أو دخل في الخانة اللي فوق، أو دوس + تحت.', '') : (s.spent === 0 ? emptyCard('مفيش مصاريف الشهر ده', 'الدخل متسجل، بس لسه مفيش مصروف. ابدأ بأول مصروف.', 'سجّل مصروف') : '')}
+  ${nudge ? '' : (!S.store.e.length ? emptyCard('أول يوم في فلوسي', 'لسه مفيش حركات في المحفظة دي. اكتب أول مصروف أو دخل في الخانة اللي فوق، أو دوس + تحت.', '') : (s.spent === 0 ? emptyCard('مفيش مصاريف الشهر ده', 'الدخل متسجل، بس لسه مفيش مصروف. ابدأ بأول مصروف.', 'سجّل مصروف') : ''))}
   ${S.store.qk.length ? `<div class="chips qk">${S.store.qk.map((q) => `<button type="button" class="chip" data-qk="${q.i}">${ic(q.c)}<span>${esc(q.l)} · ${fmt(q.a)}</span></button>`).join('')}</div>` : ''}
   ${ntAsk()}
   <section><h2>وضعك دلوقتي</h2>
@@ -256,6 +281,7 @@ export function homeView() {
   ${r(3, `ادخار (${S.store.sp}٪)`, `الهدف ${fmt(sg)}، ادخرت ${fmt(s.bucket('save'))}`, fmt(s.bucket('save')), s.bucket('save') >= sg)}
   <p class="sub" style="font-size:13px">الرقم على الشمال هو المتبقي من الحد. غيّر النسب من «إعدادات».</p></section>` : ''}${salEdSheet()}`);
   { const ha = $('#heroadd'); if (ha) ha.onclick = openSheet; }
+  { const fa = $('#fnadd'); if (fa) fa.onclick = () => { fnClose(); openSheet(); }; const fx = $('#fnx'); if (fx) fx.onclick = () => { fnClose(); render(); }; }
   bindGoalBox();
   document.querySelectorAll('[data-hedit]').forEach((b) => b.onclick = () => { S.pendEd = +b.dataset.hedit; location.hash = '#reports'; });
   document.querySelectorAll('[data-hdel]').forEach((b) => b.onclick = () => { const id = +b.dataset.hdel, x = S.store.e.find((y) => y.i === id); if (!x) return; if (isGmE(x)) { toast('حركة الجمعية تتعدل من تاب الجمعيات'); return; } if (!confirm('تحذف الحركة دي؟')) return; save({ ...S.store, e: S.store.e.filter((y) => y.i !== id) }); toast('اتحذفت'); });
@@ -643,4 +669,3 @@ export const dlink = (arr) => arr && arr.length ? '<a href="#debts">افتح ا�
 export const isShV = () => false;
 
 export const shChips = () => `<p class="sub" style="margin:10px 0 4px">النوع</p><div class="chips">${[['0', 'خاص بيّ'], ['1', 'مشترك']].map(([v, l]) => `<button type="button" class="chip ${(isShV() ? '1' : '0') === v ? 'on' : ''}" data-shv="${v}">${l}</button>`).join('')}</div>`;
-
