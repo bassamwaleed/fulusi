@@ -1,7 +1,7 @@
 // Shared mutable app state. Kept in one object so every module can read and write it.
 import { mkey } from './lib/format.js';
 
-export const EMPTY = () => ({ inc: 0, gn: '', gt: 0, np: 50, sp: 20, e: [], nx: 1, bg: {}, sbg: {}, rc: [], gl: [], qk: [], db: [], gm: [], wl: [], bk: {}, sc: [], cc: [], ic: [], ro: true, th: 'auto', num: 'en', adU: 0, adF: null, fa: [{ i: 1, n: 'كاش', t: 'cash', b: 0 }], tf: [], fl: 0, fi: 0, sal: null, salm: {}, lt: 0, ltSeen: 0, ltc: '', subSeen: '', nrev: 1, nrh: 21 });
+export const EMPTY = () => ({ inc: 0, gn: '', gt: 0, np: 50, sp: 20, e: [], nx: 1, bg: {}, sbg: {}, rc: [], gl: [], qk: [], db: [], gm: [], wl: [], bk: {}, sc: [], cc: [], ic: [], ro: true, th: 'auto', num: 'en', adU: 0, adF: null, fa: [{ i: 1, n: 'كاش', t: 'cash', b: 0 }], tf: [], fl: 0, fi: 0, sal: null, salm: {}, lt: 0, ltSeen: 0, ltc: '', subSeen: '', fn: 0, nrev: 1, nrh: 21 });
 
 export const S = {};
 
@@ -65,6 +65,8 @@ S.admU = null; // the account open on the admin's detail screen: { uid, email, l
 S.pvAs = '';
 
 S.lifeShown = false;
+// The first-expense nudge: closed on this device now, and the account flag (store.fn) keeps it closed.
+S.fnX = false;
 S.lifeReqMsg = '';
 
 // The key of the subscription notice this session already showed, so a snapshot that lands
@@ -248,4 +250,3 @@ S.bootT = null;
 S.bootFails = 0;
 
 S.autoAsk = false;
-
