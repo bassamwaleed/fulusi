@@ -414,7 +414,9 @@ export function clean(p) {
   s.gn = ''; s.gt = 0;
   s.adU = Math.max(0, +p.adU || 0);
   s.adF = p.adF && typeof p.adF === 'object' && typeof p.adF.k === 'string' ? { k: String(p.adF.k), u: +p.adF.u || 0 } : null;
-  s.lt = Math.max(0, +p.lt || 0); s.ltSeen = +p.ltSeen ? 1 : 0; s.ltc = typeof p.ltc === 'string' ? p.ltc.slice(0, 40) : '';
+  s.lt = Math.max(0, +p.lt || 0); s.ltSeen = +p.ltSeen ? 1 : 0;
+  // The first-expense nudge is shown once per account, then never again.
+  s.fn = +p.fn ? 1 : 0; s.ltc = typeof p.ltc === 'string' ? p.ltc.slice(0, 40) : '';
   // the key of the subscription notice that was already shown on this account (partner.js)
   s.subSeen = typeof p.subSeen === 'string' ? p.subSeen.slice(0, 40) : '';
   if (welc.seen) s.ltSeen = 1;
@@ -768,4 +770,3 @@ export function lkUnlock() { lkSaveEm(); S.lkOn = false; S.lkFail = 0; lkClose()
 export function lkKey(e) { if (!S.lkPress) return; if (e.target && e.target.id === 'lkpw') return; if (/^\d$/.test(e.key)) { e.preventDefault(); S.lkPress(e.key); } else if (e.key === 'Backspace') { e.preventDefault(); S.lkPress('b'); } }
 
 export const LKCSS = '#lkov{position:fixed;inset:0;z-index:2147483000;background:var(--page);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px;text-align:center;direction:rtl;font-family:inherit}#lkov h2{margin:0;font-size:22px}#lkov .lks{color:var(--ink2);margin:0;font-size:14px;min-height:22px}#lkov .lkd{display:flex;gap:16px;margin:14px 0 4px;direction:ltr}#lkov .lkd i{width:16px;height:16px;border-radius:50%;border:2px solid var(--teal);display:block;transition:background .12s}#lkov .lkd i.on{background:var(--teal)}#lkov .lkd.sh{animation:lksh .35s}#lkov .lkm{min-height:22px;color:var(--red);font-size:14px;margin:0}#lkov .lkg{display:grid;grid-template-columns:repeat(3,76px);gap:14px;direction:ltr;margin-top:6px}#lkov .lkg button{width:76px;height:76px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:28px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;-webkit-tap-highlight-color:transparent}#lkov .lkg button:active{background:var(--tealbg)}#lkov .lkg button.lkx{border:0;background:transparent;font-size:22px;color:var(--ink2)}#lkov .lkl{background:none;border:0;color:var(--ink2);font:inherit;font-size:14px;cursor:pointer;padding:10px;min-height:44px}@keyframes lksh{0%,100%{transform:translateX(0)}25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}';
-
