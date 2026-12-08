@@ -105,6 +105,29 @@ export function offApply() {
   return miss.length;
 }
 
+// Split mode keeps the entries changed here and not yet confirmed by the server in S.entPend.
+// That map lived in memory only, so closing the app while offline dropped the entry: the first
+// entries snapshot on the next open replaced the local list with the server's, and the entry was
+// gone with the status still saying متزامن ✓. The pending entries are kept on the device too, and
+// put back on top of the server list when the app opens again.
+export const pendKey = (uid) => 'fulusi.pend.' + uid;
+export function pendSave() {
+  try {
+    if (!S.user) return;
+    // only entries the server has never seen: an edit waiting to be written is not put back on
+    // top of a newer server copy, it just stays as it was before this change
+    const fresh = [...(S.entPend || new Map())].filter(([id]) => !S.entSnap.has(id)).map(([, x]) => x);
+    localStorage.setItem(pendKey(S.user.uid), JSON.stringify(fresh));
+  } catch (e) {}
+}
+export function pendLoad() {
+  if (!S.user) return 0;
+  S.entPend = new Map();
+  try { const a = JSON.parse(localStorage.getItem(pendKey(S.user.uid)) || '[]'); for (const x of cleanE(a)) S.entPend.set(String(x.i), x); } catch (e) {}
+  if (S.entPend.size) S.offPending = true;
+  return S.entPend.size;
+}
+
 export const wxMap = () => { const o = {}; S.wl.x.forEach((w) => { o[w.id] = { n: w.n, d: w.d, o: w.o }; }); return o; };
 
 export const rootRaw = () => {
@@ -258,6 +281,8 @@ async function writeEntryDiffNow() {
   const renumbered = [];
   S.entPend = new Map(ops.filter((o) => o[0] === 's').map((o) => [String(o[1]), o[2]]));
   if (S.entPend.size) S.offPending = true;
+  // persisted before the first transaction runs, so an app closed mid-write keeps the entry
+  pendSave();
   for (const [op, id, x] of ops) {
     let newId = 0;
     await runTransaction(S.db, async (tx) => {
@@ -301,6 +326,7 @@ async function writeEntryDiffNow() {
     else { S.entSnap.delete(String(id)); S.entPend.delete(String(id)); }
   }
   if (!S.entPend.size) S.offPending = false;
+  pendSave();
   return renumbered;
 }
 
@@ -316,6 +342,8 @@ export function startEnts() {
     if (S.aw === 'main') S.store = S.mainStore;
     importLate();
     cacheLocal(); render();
+    // an entry saved offline and put back here still has to reach the server
+    if (!sn.metadata.fromCache && S.entsReady && S.entPend && S.entPend.size) writeEntryDiff().catch(() => {});
     if (!was && S.entsReady && !sn.metadata.fromCache) { setTimeout(() => { try { applyRecurring(); ensureSrcInit(); } catch (e) {} }, 300); }
   }, () => {});
 }

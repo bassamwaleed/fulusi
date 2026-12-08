@@ -1,7 +1,7 @@
 // Entry: runs the boot sequence after every module is loaded.
 import { S, EMPTY } from './state.js';
 import { initializeFirestore, persistentLocalCache, connectFirestoreEmulator, connectAuthEmulator, onAuthStateChanged, onSnapshot, doc } from './firebase.js';
-import { fb, auth, watchAd, lkGet, $, app, stopEnts, stopSubs, clean, cleanE, startSubs, lsKey, loadRoot, startPresence, writeStats, cacheLocal, keepLocalOverCache, startEnts, importLate, migrate, loadGold, rootSig, pushOK, myTok, pushOn, offLoad, offApply, lockDue } from './core/config.js';
+import { fb, auth, watchAd, lkGet, $, app, stopEnts, stopSubs, clean, cleanE, startSubs, lsKey, loadRoot, startPresence, writeStats, cacheLocal, keepLocalOverCache, startEnts, importLate, migrate, loadGold, rootSig, pushOK, myTok, pushOn, offLoad, offApply, pendLoad, lockDue } from './core/config.js';
 import { lkShow, micKill, micSay, ADKEY, checkAdmin, logErr, warmCache, paintStatus, openSheet, ic, toast, drawSheet, applyRecurring, flushOffline } from './core/actions.js';
 import { qPrev, maybeTour, VRKEY, VRTTL, drawSheet0 } from './core/ui-shell.js';
 import { render, layerClosers, closeTop, bootRetry, armBoot, XCSS, syncLayers, ntPushOut } from './core/render.js';
@@ -108,7 +108,7 @@ onAuthStateChanged(auth, (u) => {
   if (!u) { stopSubs(); S.store = S.mainStore = EMPTY(); S.wl = { n: 'محفظتي', x: [] }; S.aw = 'main'; S.srvRev = 0; S.srvSeen = false; S.guest = true; try { const g = JSON.parse(localStorage.getItem('fulusi.guest') || 'null'); if (g && Array.isArray(g.e)) { S.mainStore = S.store = clean({ ...g, e: cleanE(g.e) }); } } catch (e) {} S.loaded = true; return render(); }
   S.guest = false; S.authWanted = false; try { localStorage.setItem('fls.tour', '1'); } catch (e) {} { const t = document.getElementById('tour'); if (t) t.remove(); }
   startSubs(u);
-  try { const c = localStorage.getItem(lsKey(u.uid)); if (c) { const raw = JSON.parse(c); loadRoot(raw, true); S.srvRev = +raw.updatedAt || S.srvRev; S.loaded = true; } offLoad(); offApply(); startPresence(u); writeStats(u); } catch (e) {}
+  try { const c = localStorage.getItem(lsKey(u.uid)); if (c) { const raw = JSON.parse(c); loadRoot(raw, true); S.srvRev = +raw.updatedAt || S.srvRev; S.loaded = true; } offLoad(); offApply(); pendLoad(); startPresence(u); writeStats(u); } catch (e) {}
   render();
   S.unsub = onSnapshot(doc(S.db, 'users', u.uid), { includeMetadataChanges: true }, (snap) => {
     if (snap.exists()) {
@@ -144,5 +144,4 @@ document.addEventListener('click', (ev) => {
   const b = ev.target && ev.target.closest ? ev.target.closest('[data-xclose]') : null;
   if (!b) return; ev.preventDefault(); ev.stopPropagation(); closeTop();
 }, true);
-
 
