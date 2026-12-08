@@ -83,7 +83,7 @@ export function settingsView() {
   <section class="ps p-qk"><p class="eyebrow">الأزرار السريعة</p><h2>تسجيل بضغطة</h2>
   ${S.store.qk.length ? S.store.qk.map((q) => `<div class="row"><div><b>${esc(q.l)} · ${fmt(q.a)}</b><small>${catLabel(q.c)}</small></div><button class="btn ghost" data-qkdel="${q.i}" type="button">حذف</button></div>`).join('') : '<p class="sub" style="font-size:13px">لسه مفيش أزرار. من الرئيسية سجّل مصروف، وفي شاشة التأكيد دوس «احفظه كزر سريع» — وبعدها هتلاقيه هنا جاهز بضغطة.</p>'}</section>
   <div class="ps m">${pushSection()}</div>
-  ${lockHtml()}<section class="ps m"><p class="eyebrow">الخصوصية بصراحة</p><h2>بياناتك فين</h2><p class="sub" style="font-size:13px">بياناتك متخزنة على Firebase عشان تتزامن بين أجهزتك، ومفيش تشفير من الطرف للطرف (end-to-end). قفل التطبيق (PIN) بيحمي واجهة التطبيق على جهازك بس، ومش بيشفّر البيانات نفسها.</p><a class="btn sec" href="privacy.html" style="display:block;text-align:center;text-decoration:none">اقرأ سياسة الخصوصية</a></section>
+  ${lockHtml()}<section class="ps m" dir="ltr"><p class="eyebrow">Privacy</p><h2>Where your data lives</h2><p class="sub" style="font-size:13px">Your data is stored with Google Firebase so it can sync across your devices, and it is encrypted in transit and at rest by them. Support can review account data only when it is needed to help you with a problem. The app lock (PIN) protects the app screen on your phone; it does not encrypt the data itself.</p><a class="btn sec" href="privacy.html" style="display:block;text-align:center;text-decoration:none">Read the privacy policy</a></section>
   <section class="ps m"><p class="eyebrow">اشتراكك</p><h2>${lifeOn() ? 'مدى الحياة ✓' : 'فلوسي Pro'}</h2>${partnerOn() ? `<div style="margin:2px 0 8px">${badgeHtml('md')}</div>` : ''}<p class="sub" style="font-size:13px;line-height:1.9">${SUB_LINE}</p>${lifeOn() ? '' : '<a class="btn" href="#life" style="display:block;text-align:center;text-decoration:none">فعّل مدى الحياة</a>'}</section>
   <section class="ps m"><p class="eyebrow">الشكل</p><h2>الوضع الليلي</h2>${chipsHtml('th', [['auto', 'تلقائي'], ['light', 'فاتح'], ['dark', 'ليلي']], S.store.th)}</section>
   <section class="ps m"><p class="eyebrow">الشكل</p><h2>شكل الأرقام</h2><p class="sub" style="font-size:13px">ده بيغيّر شكل الأرقام في الشاشات بس. المبالغ والحركات زي ما هي.</p>${chipsHtml('num', [['en', '1234'], ['ar', '١٢٣٤']], S.store.num || 'en')}</section>
@@ -178,11 +178,24 @@ export function feedbackView() {
   shell(`<a class="backl" href="#settings">${ic('chev')}<span>الإعدادات</span></a><section><p class="eyebrow">رأيك يهمنا</p><h2>ابعت رأيك للإدارة</h2>
   <p class="sub" style="font-size:13px">اقتراح، مشكلة، أو أي ملاحظة عن التطبيق. بتوصل للإدارة مباشرة.</p>
   <label for="fbx">رسالتك</label><input id="fbx" type="text" maxlength="300">
+  <label for="fbc">إيميلك أو رقمك (اختياري — عشان نقدر نرد عليك)</label><input id="fbc" type="text" maxlength="80" dir="ltr" autocomplete="email" placeholder="name@example.com / 01xxxxxxxxx">
+  <p class="sub" style="font-size:13px">لو سيبتها فاضية، الرسالة بتوصل من غير وسيلة للرد.</p>
   <button class="btn" id="fbs" type="button">إرسال</button><p class="msg" id="fbm"></p></section>`);
   $('#fbs').onclick = async () => {
-    const v = $('#fbx').value.trim();
+    const v = $('#fbx').value.trim(), c = ($('#fbc').value || '').trim().slice(0, 80);
     if (v.length < 3) { $('#fbm').textContent = 'اكتب رسالتك الأول.'; return; }
-    try { await setDoc(doc(collection(S.db, 'feedback')), { by: S.user.uid, msg: v.slice(0, 300), at: serverTimestamp() }); $('#fbx').value = ''; $('#fbm').textContent = 'وصلت ✓ شكراً ليك.'; } catch (e) { $('#fbm').textContent = 'حصلت مشكلة في الإرسال، جرّب تاني.'; }
+    // The contact rides along in the same document; if the rules have not been updated yet and
+    // refuse the extra field, the message is still sent on its own so nothing the user wrote is lost.
+    const post = (withC) => setDoc(doc(collection(S.db, 'feedback')), withC && c
+      ? { by: S.user.uid, msg: v.slice(0, 300), c, at: serverTimestamp() }
+      : { by: S.user.uid, msg: v.slice(0, 300), at: serverTimestamp() });
+    try { await post(true); $('#fbx').value = ''; $('#fbc').value = ''; $('#fbm').textContent = 'وصلت ✓ شكراً ليك.'; }
+    catch (e) {
+      if (c) {
+        try { await post(false); $('#fbx').value = ''; $('#fbm').textContent = 'الرسالة وصلت، بس خانة التواصل مش اتحفظت — ابعت الإيميل أو الرقم جوه نص الرسالة.'; return; } catch (e2) {}
+      }
+      $('#fbm').textContent = 'حصلت مشكلة في الإرسال، جرّب تاني.';
+    }
   };
 }
 
@@ -436,7 +449,7 @@ export function adminView() {
   const uRows = q ? rows.filter((x) => (x.email || '').toLowerCase().includes(q) || x.id.toLowerCase().includes(q)) : rows;
   const usersHtml = uRows.map((x) => { const [t, k] = stTxt(x); return `<div class="adm-u"><div><b dir="ltr">${esc(x.email || x.id.slice(0, 8))}</b>${S.admX.banned.some((z) => z.id === x.id) ? ' <span class="tag bad">مقفول</span>' : ''}<small>سجل ${dfmt(x.start)} · آخر دخول ${dfmt(x.last)} · ${+x.n || 0} مرة</small><span class="tag ${k}">${t}</span></div><div class="adm-a"><button type="button" data-a="m" data-id="${x.id}">اشتراك 30 يوم</button><button type="button" data-a="y" data-id="${x.id}">سنة</button><button type="button" data-a="f" data-id="${x.id}">مجاني</button><button type="button" data-a="e" data-id="${x.id}">+7 تجربة</button><button type="button" data-a="x" data-id="${x.id}">+ أيام</button><button type="button" data-a="u" data-id="${x.id}">لتاريخ</button><button type="button" data-a="s" data-id="${x.id}">إيقاف</button>${S.admX.banned.some((z) => z.id === x.id) ? `<button type="button" data-a="unban" data-id="${x.id}">فك القفل</button>` : `<button type="button" data-a="ban" data-id="${x.id}">قفل نهائي</button>`}<button type="button" data-a="d" data-id="${x.id}">حذف بيانات</button></div></div>`; }).join('') || '<p class="sub">مفيش نتائج.</p>';
   const fbRows = S.admX.fb.slice().sort((a, b) => tms(b.at) - tms(a.at)).slice(0, 20);
-  const fbHtml = fbRows.map((x) => `<div class="row"><div><b>${esc(x.msg || '')}</b><small dir="ltr">${esc(emailOf(x.by) || (x.by || '').slice(0, 8))}</small><small>${dfmt(x.at)}</small></div><button class="btn ghost" type="button" data-fd="${x.id}" style="padding:6px 10px;font-size:13px">حذف</button></div>`).join('') || '<p class="sub">مفيش رسائل لسه.</p>';
+  const fbHtml = fbRows.map((x) => `<div class="row"><div><b>${esc(x.msg || '')}</b><small dir="ltr">${esc(emailOf(x.by) || (x.by || '').slice(0, 8))}</small>${x.c ? `<small>للرد: <bdi dir="ltr">${esc(String(x.c))}</bdi></small>` : '<small>مفيش وسيلة رد</small>'}<small>${dfmt(x.at)}</small></div><button class="btn ghost" type="button" data-fd="${x.id}" style="padding:6px 10px;font-size:13px">حذف</button></div>`).join('') || '<p class="sub">مفيش رسائل لسه.</p>';
   const alerts = admAlerts();
   const alertsHtml = alerts.length ? alerts.map((a) => `<div class="adm-u"><div><b>${a.i} ${esc(a.msg)}</b></div></div>`).join('') : '<p class="sub">مفيش تنبيهات — كل الحسابات شكلها طبيعي ✓</p>';
   const errAgg = {};
