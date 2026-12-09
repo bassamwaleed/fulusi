@@ -1,6 +1,7 @@
 // The entry model: date and money parsing, adding an entry, the boot loader, the debts and instalments helpers, and the budget view.
 import { S } from '../state.js';
 import { toast, defSrc, save, stats, reservedNow, subById, budgetNote, subBudgetNote, dOff, ic, srcPick, srcWarn, budgetRows, FTYPE, srcBal, fmtS, ensureSrcInit, srcTotal, reservedSplit, smsOn, goalBox, openSheet, bindGoalBox, micKill, micRec, smsGate, drawSheet, micToggle, nid, qsCreate, offNow, commit } from './actions.js';
+import { isCard, cardAvail } from '../lib/card.js';
 import { refreshClock, subList, catLabel, $, CATS, rowIc, rowT, offerHtml, adBannerHtml, med, N0, firebaseConfig, subOn, pfOn, featOk, lockCard } from './config.js';
 import { fmt, mname, mkey, esc, num, digits, bigAmt, roundNote, BIG_MSG } from '../lib/format.js';
 import { FXH, XH, XCSS, render } from './render.js';
@@ -149,9 +150,9 @@ export function budgetView() {
 }
 
 export function srcCardHtml() {
-  const rows = S.store.fa.map((f) => `<div class="row"><div><b>${esc(f.n)}</b><small>${FTYPE[f.t] || ''}</small></div><b class="${srcBal(f.i) < 0 ? 'bad' : ''}">${fmtS(srcBal(f.i))}</b></div>`).join('');
+  const rows = S.store.fa.map((f) => isCard(f) ? `<div class="row"><div><b>${esc(f.n)}</b><small>${FTYPE[f.t] || ''} · متاح ${fmtS(cardAvail(f, srcBal(f.i)))}${f.lim ? ' من ' + fmtS(+f.lim) : ''}</small></div><b class="${srcBal(f.i) < 0 ? 'bad' : 'ok'}">${fmtS(srcBal(f.i))}</b></div>` : `<div class="row"><div><b>${esc(f.n)}</b><small>${FTYPE[f.t] || ''}</small></div><b class="${srcBal(f.i) < 0 ? 'bad' : ''}">${fmtS(srcBal(f.i))}</b></div>`).join('');
   setTimeout(ensureSrcInit, 250);
-  return `<section id="srccard"><p class="eyebrow">فلوسي فين؟</p><h2>مصادر فلوسك</h2>${rows}<div class="row"><div><b>الإجمالي</b></div><b class="${srcTotal() < 0 ? 'bad' : 'ok'}">${fmtS(srcTotal())}</b></div><a class="btn sec" href="#sources" style="display:block;text-align:center;text-decoration:none">إدارة المصادر</a></section>`;
+  return `<section id="srccard"><p class="eyebrow">فلوسي فين؟</p><h2>مصادر فلوسك</h2>${rows}<div class="row"><div><b>${S.store.fa.some(isCard) ? 'صافي معاك بعد الدين' : 'الإجمالي'}</b></div><b class="${srcTotal() < 0 ? 'bad' : 'ok'}">${fmtS(srcTotal())}</b></div><a class="btn sec" href="#sources" style="display:block;text-align:center;text-decoration:none">إدارة المصادر</a></section>`;
 }
 
 export const salFaName = () => { const f = S.store.fa.find((y) => S.store.sal && y.i === S.store.sal.fa); return f ? f.n : (S.store.fa[0] || { n: 'كاش' }).n; };
