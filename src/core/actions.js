@@ -393,15 +393,21 @@ export function stats(m) {
   const inc = monthIncome(S.store, m);
   const extra = inc.extra;
   const outs = mine.filter((x) => x.k === 'o');
+  // Spending on a card is not cash leaving: it only raises what the card owes, and the money moves on
+  // the payment day when he confirms it. So it stays out of المتبقي and تقدر تصرف النهارده.
+  const cardIds = new Set((S.store.fa || []).filter(isCard).map((f) => f.i));
+  const onCard = (x) => !!x.fa && cardIds.has(x.fa);
+  const cashOuts = outs.filter((x) => !onCard(x));
   const incBase = (mm) => monthIncome(S.store, mm).base;
   const total = incBase(m) + extra;
-  const sv = outs.filter((x) => x.c === 'save').reduce((s, x) => s + x.a, 0);
-  const spent = outs.filter((x) => x.c !== 'save').reduce((s, x) => s + x.a, 0);
+  const sv = cashOuts.filter((x) => x.c === 'save').reduce((s, x) => s + x.a, 0);
+  const spent = cashOuts.filter((x) => x.c !== 'save').reduce((s, x) => s + x.a, 0);
+  const cardSpent = outs.filter((x) => x.c !== 'save' && onCard(x)).reduce((s, x) => s + x.a, 0);
   const bucket = (b) => outs.filter((x) => bOf(x.c) === b).reduce((s, x) => s + x.a, 0);
   const byCat = (c) => outs.filter((x) => x.c === c).reduce((t, x) => t + x.a, 0);
-  const rp = S.store.ro === false ? [] : [...new Set(S.store.e.map((x) => x.m))].filter((k) => k < m).sort().map((k) => { const mi = S.store.e.filter((x) => x.m === k), ex = mi.filter((x) => x.k === 'i').reduce((t, x) => t + x.a, 0), o2 = mi.filter((x) => x.k === 'o'), sp2 = o2.filter((x) => x.c !== 'save').reduce((t, x) => t + x.a, 0), sv2 = o2.filter((x) => x.c === 'save').reduce((t, x) => t + x.a, 0); return { k, inc: incBase(k) + ex, sp: sp2, sv: sv2, net: incBase(k) + ex - sp2 - sv2 }; });
+  const rp = S.store.ro === false ? [] : [...new Set(S.store.e.map((x) => x.m))].filter((k) => k < m).sort().map((k) => { const mi = S.store.e.filter((x) => x.m === k), ex = mi.filter((x) => x.k === 'i').reduce((t, x) => t + x.a, 0), o2 = mi.filter((x) => x.k === 'o' && !onCard(x)), sp2 = o2.filter((x) => x.c !== 'save').reduce((t, x) => t + x.a, 0), sv2 = o2.filter((x) => x.c === 'save').reduce((t, x) => t + x.a, 0); return { k, inc: incBase(k) + ex, sp: sp2, sv: sv2, net: incBase(k) + ex - sp2 - sv2 }; });
   const open = rp.reduce((t, p) => t + p.net, 0);
-  return { mine, outs, total, sv, spent, open, rp, left: total + open - spent - sv, bucket, byCat };
+  return { mine, outs, total, sv, spent, cardSpent, open, rp, left: total + open - spent - sv, bucket, byCat };
 }
 
 export function reservedSplit() {
