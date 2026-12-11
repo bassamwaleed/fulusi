@@ -1,6 +1,7 @@
 // The entry model: date and money parsing, adding an entry, the boot loader, the debts and instalments helpers, and the budget view.
 import { S } from '../state.js';
 import { toast, defSrc, save, stats, reservedNow, subById, budgetNote, subBudgetNote, dOff, ic, srcPick, srcWarn, budgetRows, FTYPE, srcBal, fmtS, ensureSrcInit, srcTotal, reservedSplit, smsOn, goalBox, openSheet, bindGoalBox, micKill, micRec, smsGate, drawSheet, micToggle, nid, qsCreate, offNow, commit } from './actions.js';
+import { isCard, cardAvail } from '../lib/card.js';
 import { refreshClock, subList, catLabel, $, CATS, rowIc, rowT, offerHtml, adBannerHtml, med, N0, firebaseConfig, subOn, pfOn, featOk, lockCard } from './config.js';
 import { fmt, mname, mkey, esc, num, digits, bigAmt, roundNote, BIG_MSG } from '../lib/format.js';
 import { FXH, XH, XCSS, render } from './render.js';
@@ -30,18 +31,19 @@ export function addEntry(p) {
   refreshClock();
   const when = entryDate(p.back);
   const e = { i: S.store.nx, m: when.m, d: when.d, k: p.kind, c: p.cat, a: p.amt, n: p.note };
-  { const _fs = defSrc(); if (_fs && S.store.fa.some((f) => f.i === _fs)) e.fa = _fs; }
+  { const _fs = (p.src && S.store.fa.some((f) => f.i === p.src)) ? p.src : defSrc(); if (_fs && S.store.fa.some((f) => f.i === _fs)) e.fa = _fs; }
   if (p.kind === 'o' && p.cat !== 'save' && p.sub && subList(p.cat).some((b) => b.i === p.sub)) e.s = p.sub;
   if (p.kind === 'o' && p.cat === 'save' && S.store.gl.length) e.g = S.store.gl[0].i;
   let over = ''; if (p.kind === 'o' && p.cat !== 'save' && !(+p.back || 0) && when.m === S.THIS) { const s0 = stats(S.THIS); if (s0.total > 0) { const dim0 = new Date(S.now.getFullYear(), S.now.getMonth() + 1, 0).getDate(), left0 = dim0 - S.now.getDate() + 1, al = dailyAllow(s0, left0); if (p.amt > al) over = ' · ده أكتر من المسموح النهارده (' + fmt(Math.max(0, al)) + ')'; } }
   const sb1 = e.s ? subById(e.s) : null;
-  toast('اتسجل: ' + fmt(p.amt) + ' · ' + (p.kind === 'i' ? 'دخل' : catLabel(p.cat) + (sb1 ? ' › ' + sb1.l : '')) + (p.note ? ' · ' + p.note : '') + (p.kind === 'o' ? budgetNote(p.cat, p.amt) + (e.s ? subBudgetNote(e.s, p.amt) : '') : '') + over);
+  const srcN = e.fa ? (((S.store.fa || []).find((f) => f.i === e.fa) || {}).n || '') : '';
+  toast('اتسجل ✓' + (srcN ? ' على ' + srcN : '') + ': ' + fmt(p.amt) + ' · ' + (p.kind === 'i' ? 'دخل' : catLabel(p.cat) + (sb1 ? ' › ' + sb1.l : '')) + (p.note ? ' · ' + p.note : '') + (p.kind === 'o' ? budgetNote(p.cat, p.amt) + (e.s ? subBudgetNote(e.s, p.amt) : '') : '') + over);
   save({ ...S.store, e: [...S.store.e, e], nx: S.store.nx + 1, fl: e.fa || S.store.fl, fn: 1 });
 }
 
 export const LOADER = (l) => '<div class="boot"><svg class="wl" viewBox="0 0 120 110" width="132" height="121" aria-hidden="true"><defs><clipPath id="wlc"><rect x="14" y="44" width="92" height="56" rx="12"/></clipPath></defs><g class="coin c1"><circle cx="46" cy="0" r="9"/><text x="46" y="4" text-anchor="middle">£</text></g><g class="coin c2"><circle cx="64" cy="0" r="9"/><text x="64" y="4" text-anchor="middle">£</text></g><g class="coin c3"><circle cx="82" cy="0" r="9"/><text x="82" y="4" text-anchor="middle">£</text></g><rect class="wb" x="14" y="44" width="92" height="56" rx="12"/><g clip-path="url(#wlc)"><rect class="wf" x="14" y="44" width="92" height="56"/></g><path class="wfl" d="M14 56 Q14 44 26 44 H94 Q106 44 106 56" fill="none"/><rect class="wt" x="78" y="62" width="34" height="22" rx="8"/><circle class="wd" cx="92" cy="73" r="3.5"/></svg><p class="bl">'+l+'</p></div>';
 
-export const VER = '0.2.1';
+export const VER = '0.2.2';
 
 export const LOADLINES = ["فلوسك في أمان، لحظة ونرتّبها لك 💚","كل جنيه بيتحسب.. ثواني ونبدأ","بنجهّز محفظتك، ثواني وتبقى جاهزة","خطوة صغيرة النهارده، راحة بالك بكرة"];
 
@@ -149,9 +151,9 @@ export function budgetView() {
 }
 
 export function srcCardHtml() {
-  const rows = S.store.fa.map((f) => `<div class="row"><div><b>${esc(f.n)}</b><small>${FTYPE[f.t] || ''}</small></div><b class="${srcBal(f.i) < 0 ? 'bad' : ''}">${fmtS(srcBal(f.i))}</b></div>`).join('');
+  const rows = S.store.fa.map((f) => isCard(f) ? `<div class="row"><div><b>${esc(f.n)}</b><small>${FTYPE[f.t] || ''} · متاح ${fmtS(cardAvail(f, srcBal(f.i)))}${f.lim ? ' من ' + fmtS(+f.lim) : ''}</small></div><b class="${srcBal(f.i) < 0 ? 'bad' : 'ok'}">${fmtS(srcBal(f.i))}</b></div>` : `<div class="row"><div><b>${esc(f.n)}</b><small>${FTYPE[f.t] || ''}</small></div><b class="${srcBal(f.i) < 0 ? 'bad' : ''}">${fmtS(srcBal(f.i))}</b></div>`).join('');
   setTimeout(ensureSrcInit, 250);
-  return `<section id="srccard"><p class="eyebrow">فلوسي فين؟</p><h2>مصادر فلوسك</h2>${rows}<div class="row"><div><b>الإجمالي</b></div><b class="${srcTotal() < 0 ? 'bad' : 'ok'}">${fmtS(srcTotal())}</b></div><a class="btn sec" href="#sources" style="display:block;text-align:center;text-decoration:none">إدارة المصادر</a></section>`;
+  return `<section id="srccard"><p class="eyebrow">فلوسي فين؟</p><h2>مصادر فلوسك</h2>${rows}<div class="row"><div><b>${S.store.fa.some(isCard) ? 'صافي معاك بعد الدين' : 'الإجمالي'}</b></div><b class="${srcTotal() < 0 ? 'bad' : 'ok'}">${fmtS(srcTotal())}</b></div><a class="btn sec" href="#sources" style="display:block;text-align:center;text-decoration:none">إدارة المصادر</a></section>`;
 }
 
 export const salFaName = () => { const f = S.store.fa.find((y) => S.store.sal && y.i === S.store.sal.fa); return f ? f.n : (S.store.fa[0] || { n: 'كاش' }).n; };
@@ -264,7 +266,7 @@ export function homeView() {
   ${S.store.qk.length ? `<div class="chips qk">${S.store.qk.map((q) => `<button type="button" class="chip" data-qk="${q.i}">${ic(q.c)}<span>${esc(q.l)} · ${fmt(q.a)}</span></button>`).join('')}</div>` : ''}
   ${ntAsk()}
   <section><h2>وضعك دلوقتي</h2>
-  <div class="facts"><div><span>إجمالي الدخل</span><b>${fmt(s.total)}</b></div><div><span>مصروف</span><b>${fmt(s.spent)}</b></div><div><span>ادخرته</span><b>${fmt(s.sv)}</b></div><div><span>المتبقي</span><b>${fmt(s.left)}</b></div>${s.total > 0 ? `<div><span>تصرف في اليوم (${left} يوم باقي)</span><b>${fmt(allow)}</b></div>` : ''}</div>
+  <div class="facts"><div><span>إجمالي الدخل</span><b>${fmt(s.total)}</b></div><div><span>مصروف</span><b>${fmt(s.spent)}</b></div>${s.cardSpent > 0 ? `<div><span>على الكارت (بيتسدد يوم السداد)</span><b>${fmt(s.cardSpent)}</b></div>` : ''}<div><span>ادخرته</span><b>${fmt(s.sv)}</b></div><div><span>المتبقي</span><b>${fmt(s.left)}</b></div>${s.total > 0 ? `<div><span>تصرف في اليوم (${left} يوم باقي)</span><b>${fmt(allow)}</b></div>` : ''}</div>
   ${roHtml(s)}
   ${srcCardHtml()}
   ${s.left < 0 ? `<div class="warn"><b>الرصيد بالسالب</b><br>مصروفك وادخارك أكتر من المتاح (دخل الشهر + المرحّل) بـ ${fmt(-s.left)}.</div>` : ''}</section>

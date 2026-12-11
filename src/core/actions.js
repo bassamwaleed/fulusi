@@ -9,6 +9,7 @@ import { parseQuick, qPrev, loadVQ, loadVRules, guessCat, drawSheet0 } from './u
 import { esc, fmt, digits, mname, num, bigAmt, roundNote, BIG_MSG } from '../lib/format.js';
 import { IC } from '../lib/icons.js';
 import { parseBankSms } from '../lib/sms.js';
+import { isCard, cardAvail, cardState } from '../lib/card.js';
 import { evHtml, bindEv } from './notify.js';
 export function lkPad(o) {
   lkClose(); S.lkPress = null;
@@ -392,15 +393,21 @@ export function stats(m) {
   const inc = monthIncome(S.store, m);
   const extra = inc.extra;
   const outs = mine.filter((x) => x.k === 'o');
+  // Spending on a card is not cash leaving: it only raises what the card owes, and the money moves on
+  // the payment day when he confirms it. So it stays out of المتبقي and تقدر تصرف النهارده.
+  const cardIds = new Set((S.store.fa || []).filter(isCard).map((f) => f.i));
+  const onCard = (x) => !!x.fa && cardIds.has(x.fa);
+  const cashOuts = outs.filter((x) => !onCard(x));
   const incBase = (mm) => monthIncome(S.store, mm).base;
   const total = incBase(m) + extra;
-  const sv = outs.filter((x) => x.c === 'save').reduce((s, x) => s + x.a, 0);
-  const spent = outs.filter((x) => x.c !== 'save').reduce((s, x) => s + x.a, 0);
+  const sv = cashOuts.filter((x) => x.c === 'save').reduce((s, x) => s + x.a, 0);
+  const spent = cashOuts.filter((x) => x.c !== 'save').reduce((s, x) => s + x.a, 0);
+  const cardSpent = outs.filter((x) => x.c !== 'save' && onCard(x)).reduce((s, x) => s + x.a, 0);
   const bucket = (b) => outs.filter((x) => bOf(x.c) === b).reduce((s, x) => s + x.a, 0);
   const byCat = (c) => outs.filter((x) => x.c === c).reduce((t, x) => t + x.a, 0);
-  const rp = S.store.ro === false ? [] : [...new Set(S.store.e.map((x) => x.m))].filter((k) => k < m).sort().map((k) => { const mi = S.store.e.filter((x) => x.m === k), ex = mi.filter((x) => x.k === 'i').reduce((t, x) => t + x.a, 0), o2 = mi.filter((x) => x.k === 'o'), sp2 = o2.filter((x) => x.c !== 'save').reduce((t, x) => t + x.a, 0), sv2 = o2.filter((x) => x.c === 'save').reduce((t, x) => t + x.a, 0); return { k, inc: incBase(k) + ex, sp: sp2, sv: sv2, net: incBase(k) + ex - sp2 - sv2 }; });
+  const rp = S.store.ro === false ? [] : [...new Set(S.store.e.map((x) => x.m))].filter((k) => k < m).sort().map((k) => { const mi = S.store.e.filter((x) => x.m === k), ex = mi.filter((x) => x.k === 'i').reduce((t, x) => t + x.a, 0), o2 = mi.filter((x) => x.k === 'o' && !onCard(x)), sp2 = o2.filter((x) => x.c !== 'save').reduce((t, x) => t + x.a, 0), sv2 = o2.filter((x) => x.c === 'save').reduce((t, x) => t + x.a, 0); return { k, inc: incBase(k) + ex, sp: sp2, sv: sv2, net: incBase(k) + ex - sp2 - sv2 }; });
   const open = rp.reduce((t, p) => t + p.net, 0);
-  return { mine, outs, total, sv, spent, open, rp, left: total + open - spent - sv, bucket, byCat };
+  return { mine, outs, total, sv, spent, cardSpent, open, rp, left: total + open - spent - sv, bucket, byCat };
 }
 
 export function reservedSplit() {
@@ -421,7 +428,7 @@ export function reservedSplit() {
 
 export function reservedNow() { const r = reservedSplit(); return r.fx + r.sv; }
 
-export const FTYPE = { bank: 'بنك', cash: 'كاش', wallet: 'محفظة موبايل', other: 'تانية' };
+export const FTYPE = { bank: 'بنك', cash: 'كاش', wallet: 'محفظة موبايل', card: 'كارت ائتمان', other: 'تانية' };
 
 export function srcBal(id) {
   const f = S.store.fa.find((y) => y.i === id); if (!f) return 0;
@@ -432,6 +439,9 @@ export function srcBal(id) {
 }
 
 export const srcTotal = () => S.store.fa.reduce((t, f) => t + srcBal(f.i), 0);
+
+// The card screen's numbers, straight from the pure model in lib/card.js.
+export const cardOf = (id) => { const f = S.store.fa.find((y) => y.i === id); return f && isCard(f) ? cardState(f, S.store.e, S.store.tf, ymd(S.now), S.THIS) : null; };
 
 export const allSave = () => S.store.e.filter((x) => x.k === 'o' && x.c === 'save').reduce((t, x) => t + x.a, 0);
 
@@ -450,7 +460,9 @@ export function ensureSrcInit() {
 
 export const fmtS = (n) => fmt(n);
 
-export const srcChipsHtml = (sel, attr) => `<div class="chips">${S.store.fa.map((f) => `<button type="button" class="chip ${f.i === sel ? 'on' : ''}" ${attr}="${f.i}">${esc(f.n)} · ${fmtS(srcBal(f.i))}</button>`).join('')}</div>`;
+export const srcLbl = (f) => isCard(f) ? 'متاح ' + fmtS(cardAvail(f, srcBal(f.i))) : fmtS(srcBal(f.i));
+
+export const srcChipsHtml = (sel, attr) => `<div class="chips">${S.store.fa.map((f) => `<button type="button" class="chip ${f.i === sel ? 'on' : ''}" ${attr}="${f.i}">${esc(f.n)} · ${srcLbl(f)}</button>`).join('')}</div>`;
 
 export const nid = (arr) => arr.reduce((m, x) => Math.max(m, x.i), 0) + 1;
 
@@ -458,9 +470,25 @@ export const defSrc = () => (S.store.fa.some((f) => f.i === (S.store.fl || 0)) ?
 
 export const srcGuess = (n) => /فودافون|اتصالات|اورنج|انستا|وي باي|محفظة|wallet|vodafone|orange|etisalat|instapay|we pay/i.test(n) ? 'wallet' : /كاش|نقد|cash/i.test(n) ? 'cash' : 'bank';
 
-export const srcPick = (sel, attr, ctx) => `<div class="chips">${S.store.fa.map((f) => `<button type="button" class="chip ${f.i === sel ? 'on' : ''}" ${attr}="${f.i}">${esc(f.n)} · ${fmtS(srcBal(f.i))}</button>`).join('')}${S.store.fa.length < 8 && S.qsAdd !== ctx ? `<button type="button" class="chip qsc" data-qsadd="${ctx}">＋ ضيف مصدر</button>` : ''}</div>${S.qsAdd === ctx ? `<div class="qsbox"><input id="qsn" type="text" maxlength="20" placeholder="اسم المصدر (مثلاً: CIB، كاش، فودافون كاش)" autocomplete="off"><input id="qsb" type="text" inputmode="decimal" placeholder="الرصيد الحالي (اختياري)" autocomplete="off"><div class="srow2"><button class="btn sec" id="qsok" type="button">إضافة المصدر</button><button class="btn ghost" id="qsno" type="button">إلغاء</button></div></div>` : ''}`;
+// Which source the words point at. A source name in the sentence wins (the longest name first, so
+// «ماستر كارد» beats «كارد»); a card word (كارت/فيزا/كريديت) means the card when there is only one
+// card to mean. 0 when the words name nothing, and then the caller keeps the default source.
+const normSrcTxt = (x) => String(x || '').toLowerCase()
+  .replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+  .replace(/[\u064B-\u0652\u0640]/g, '').trim();
 
-export const srcWarn = (id, amt) => { if (!id || !(amt > 0)) return ''; const f = S.store.fa.find((y) => y.i === id); if (!f) return ''; const b = srcBal(id); if (b >= amt) return ''; return `<p class="srcwarn">⚠️ رصيد «${esc(f.n)}» ${fmtS(b)} وأقل من ${fmt(amt)}. تقدر تكمّل والرصيد هيبقى ${fmtS(b - amt)}، أو اختار مصدر تاني.</p>`; };
+export const srcFromText = (raw) => {
+  const t = normSrcTxt(raw); if (!t) return 0;
+  const named = (S.store.fa || []).filter((f) => { const n = normSrcTxt(f.n); return n.length >= 2 && t.includes(n); })
+    .sort((x, y) => normSrcTxt(y.n).length - normSrcTxt(x.n).length)[0];
+  if (named) return named.i;
+  if (/كارت|فيزا|كريديت|card|credit/.test(t)) { const cards = (S.store.fa || []).filter(isCard); if (cards.length === 1) return cards[0].i; }
+  return 0;
+};
+
+export const srcPick = (sel, attr, ctx) => `<div class="chips">${S.store.fa.map((f) => `<button type="button" class="chip ${f.i === sel ? 'on' : ''}" ${attr}="${f.i}">${esc(f.n)} · ${srcLbl(f)}</button>`).join('')}${S.store.fa.length < 8 && S.qsAdd !== ctx ? `<button type="button" class="chip qsc" data-qsadd="${ctx}">＋ ضيف مصدر</button>` : ''}</div>${S.qsAdd === ctx ? `<div class="qsbox"><input id="qsn" type="text" maxlength="20" placeholder="اسم المصدر (مثلاً: CIB، كاش، فودافون كاش)" autocomplete="off"><input id="qsb" type="text" inputmode="decimal" placeholder="الرصيد الحالي (اختياري)" autocomplete="off"><div class="srow2"><button class="btn sec" id="qsok" type="button">إضافة المصدر</button><button class="btn ghost" id="qsno" type="button">إلغاء</button></div></div>` : ''}`;
+
+export const srcWarn = (id, amt) => { if (!id || !(amt > 0)) return ''; const f = S.store.fa.find((y) => y.i === id); if (!f) return ''; const b = srcBal(id); if (isCard(f)) { const av = cardAvail(f, b); if (av >= amt) return ''; return `<p class="srcwarn">⚠️ المتاح على «${esc(f.n)}» ${fmtS(av)} وأقل من ${fmt(amt)}. هتعدّي الحد الائتماني بـ ${fmtS(amt - av)}. تقدر تكمّل، أو اختار مصدر تاني.</p>`; } if (b >= amt) return ''; return `<p class="srcwarn">⚠️ رصيد «${esc(f.n)}» ${fmtS(b)} وأقل من ${fmt(amt)}. تقدر تكمّل والرصيد هيبقى ${fmtS(b - amt)}، أو اختار مصدر تاني.</p>`; };
 
 export function qsCreate() { const n = ($('#qsn').value || '').replace(/[<>&"'`]/g, '').trim().slice(0, 20); if (!n) { $('#qsn').focus(); return 0; } const bv = parseFloat(String(digits($('#qsb').value || '')).replace(/[^0-9.\-]/g, '')); const id = nid(S.store.fa); return { i: id, n, t: srcGuess(n), b: Number.isFinite(bv) ? Math.round(bv * 100) / 100 : 0 }; }
 

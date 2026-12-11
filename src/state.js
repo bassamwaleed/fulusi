@@ -203,6 +203,7 @@ S.wst = { del: false, rst: false, undo: false };
 S.wmsg = '';
 
 S.fmsg = '';
+S.cardPay = null; // the card whose «سداد» form is open on the accounts page
 S.fed = 0;
 S.fdel = 0;
 S.ftype = 'bank';

@@ -2,7 +2,7 @@
 import { S } from '../state.js';
 import { $, fb, subList, refreshClock, app, auth, catLabel, cleanE, lifeOn, curName, subBar, tms, CATS, PRESETS, LK_KEEP, FEATS, pfOn } from './config.js';
 import { partnerOn, badgeHtml, partnerScreen, actOf } from './partner.js';
-import { closeSheet, drawSheet, save, smsHtml, mdHtml, incHtml, srcPick, defSrc, srcWarn, dOff, dfld, smsWire, keepSheet, qsCreate, addIncSrc, addCustomCat, nid, toast, dpld, ic, budgetNote, subBudgetNote, applyDigits, micToggle, checkAdmin, stats, applyRecurring, openSheet, subById, micSay } from './actions.js';
+import { closeSheet, drawSheet, save, smsHtml, mdHtml, incHtml, srcPick, srcFromText, defSrc, srcWarn, dOff, dfld, smsWire, keepSheet, qsCreate, addIncSrc, addCustomCat, nid, toast, dpld, ic, budgetNote, subBudgetNote, applyDigits, micToggle, checkAdmin, stats, applyRecurring, openSheet, subById, micSay } from './actions.js';
 import { XCSS, XH, render, ntAlerts, installedMode, SIGNIN_FLAG } from './render.js';
 import { esc, num, fmt, mname, digits, arNum, bigAmt, roundNote, BIG_MSG } from '../lib/format.js';
 import { dparse, SR, ymd, addEntry, entryDate } from './entries.js';
@@ -542,9 +542,10 @@ export function quickAdd(raw) {
   if (r.needAmt) { const p = r.needAmt; if (p && (p.h || p.kind === 'i')) { vqLog('fail', t0, p); return qAsk({ kind: p.kind, cat: p.cat, note: p.note, back: p.back }, 'amt'); } if (msg) msg.textContent = 'مفهمتش «' + t0.slice(0, 20) + '». اكتب المبلغ مع الكلمة، مثلا: 50 مواصلات.'; return; }
   const list = r.list;
   if (list.length === 1 && list[0].kind === 'o' && list[0].cat === 'other' && !list[0].h && !list[0].note) return qAsk({ back: list[0].back }, 'cat', list[0].amt);
-  if (list.length === 1) { const q = $('#qin'); if (q) q.value = ''; addEntry(list[0]); return; }
+  if (list.length === 1) { const q = $('#qin'); if (q) q.value = ''; addEntry({ ...list[0], src: srcFromText(t0) }); return; }
   const q = $('#qin'); if (q) q.value = '';
-  let n = 0; list.forEach((e, k) => { setTimeout(() => addEntry(e), k * 260); n++; });
+  let n = 0; const _s0 = srcFromText(t0);
+  list.forEach((e, k) => { setTimeout(() => addEntry({ ...e, src: _s0 }), k * 260); n++; });
   if (msg) msg.textContent = 'هسجّل ' + n + ' حركات...';
 }
 
