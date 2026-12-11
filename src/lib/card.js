@@ -57,6 +57,16 @@ export function dueDate(stmt, dd) {
   return ymdOf(n.y, n.m, day);
 }
 
+// The next payment day: this month's `dd` when it has not passed yet, otherwise next month's.
+export function nextDue(today, dd) {
+  const t = ymdParse(today); if (!t || !(+dd > 0)) return '';
+  const day = clampDay(dd, 1, 28);
+  const cur = ymdOf(t.y, t.mo, day);
+  if (cur >= today) return cur;
+  const n = shiftYm(t.y, t.mo, 1);
+  return ymdOf(n.y, n.m, day);
+}
+
 const DAY = 86400000;
 export const dayNum = (s) => { const p = ymdParse(s); return p ? Date.UTC(p.y, p.mo - 1, p.d) : NaN; };
 export const daysUntil = (from, to) => {
@@ -96,8 +106,8 @@ export const cardBalance = (f, entries, transfers) => r2(-cardLedger(f, entries,
 // owed      what is outstanding right now
 // credit    money the card owes back (overpayment or a refund after the card was cleared)
 // avail     what can still be spent on the card; above the limit while there is credit
-// due       what the last statement asks for, capped by what is actually outstanding
-// dueOn     the date that statement must be paid by
+// due       what is outstanding and has to be paid (no statement cycle)
+// dueOn     the next payment day for that amount
 // spent     net charges on the card this calendar month (payments are not spending)
 export function cardState(f, entries, transfers, today, month) {
   const led = cardLedger(f, entries, transfers);
@@ -105,11 +115,12 @@ export function cardState(f, entries, transfers, today, month) {
   const owed = r2(Math.max(0, raw));
   const credit = r2(Math.max(0, -raw));
   const lim = r2(+f.lim || 0);
-  const sd = stmtDay(f), dd = dueDay(f);
-  const stmt = sd ? lastStatement(sd, today) : '';
-  const stmtRaw = stmt ? r2(led.filter((x) => x.d <= stmt).reduce((t, x) => t + x.a, 0)) : raw;
-  const due = r2(Math.max(0, Math.min(stmtRaw, raw)));
-  const dueOn = stmt && dd ? dueDate(stmt, dd) : '';
+  const dd = dueDay(f);
+  // No statement cycle: whatever is owed is what has to be paid, on the next payment day. Nothing is
+  // taken from another account until he confirms the payment on that day.
+  const stmt = '';
+  const due = owed;
+  const dueOn = dd && owed > 0 ? nextDue(today, dd) : '';
   const spent = r2(led.filter((x) => x.d.slice(0, 7) === String(month) && (x.k === 'charge' || x.k === 'refund')).reduce((t, x) => t + x.a, 0));
   return {
     lim, owed, credit, avail: r2(lim - owed + credit), stmt, dueOn, due, spent,
