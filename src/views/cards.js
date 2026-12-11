@@ -46,13 +46,13 @@ export function cardBlock(f) {
   <div class="facts" style="margin:6px 0 2px"><div><span>متاح</span><b class="${st.avail > 0 ? 'ok' : 'bad'}">${fmt(st.avail)}</b></div><div><span>مستحق</span><b class="${st.owed > 0 ? 'bad' : 'ok'}">${fmt(st.owed)}</b></div></div>
   ${st.lim > 0 ? `<div class="hb"><div class="b"><i style="width:${Math.max(2, st.usedPct)}%;background:${st.usedPct >= 100 ? '#d33a45' : '#73a89a'}"></i></div><div class="t"><span>مستخدم ${Math.round(st.usedPct)}٪ من الحد</span><span>${fmt(st.owed)} من ${fmt(st.lim)}</span></div></div>` : ''}
   <small class="sub" style="display:block;line-height:1.7">صرفت عليه ${fmt(st.spent)} الشهر ده</small>
-  ${(+f.sd || +f.dd) ? `<small class="sub" style="display:block;line-height:1.7">${[+f.sd ? 'الكشف يوم ' + (+f.sd) : '', +f.dd ? 'الاستحقاق يوم ' + (+f.dd) : ''].filter(Boolean).join(' · ')}</small>` : ''}
+  ${+f.dd ? `<small class="sub" style="display:block;line-height:1.7">السداد يوم ${+f.dd}</small>` : ''}
   ${dueLine}
   ${!pay ? `<div class="cbtns"><button class="btn sec" data-cpay="${f.i}" type="button">سدّد الكارت</button><button class="btn ghost" data-fed="${f.i}" type="button">تعديل</button>${S.store.fa.length > 1 ? (S.fdel === f.i ? `<button class="btn" data-fdel2="${f.i}" type="button" style="background:#b3402f;color:#fff">أكيد احذف</button>` : `<button class="btn ghost" data-fdel="${f.i}" type="button">حذف</button>`) : ''}</div>` : ''}
   ${S.fdel === f.i ? '<p class="sub" style="font-size:13px">الحركات اللي على الكارت هتفضل ومش هتتحسب على أي حساب.</p>' : ''}
   ${pay ? `<div style="margin-top:12px;padding:14px;border:1px solid var(--bd);border-radius:14px;background:var(--sand)">
     <b>سداد «${esc(f.n)}»</b>
-    <p class="sub" style="font-size:13px;margin:6px 0 10px;line-height:1.7">السداد تحويل من حسابك للكارت: بيقلل المستحق ومش بيتحسب مصروف جديد.</p>
+    <p class="sub" style="font-size:13px;margin:6px 0 10px;line-height:1.7">السداد تحويل من الحساب اللي تختاره، ومش بيتحسب مصروف جديد. مفيش أي خصم من حساب تاني غير لما تدوس «سجّل السداد».</p>
     <label for="cpa">المبلغ (جنيه)</label><input id="cpa" type="text" inputmode="decimal" value="${dueAmt ? dueAmt : ''}" placeholder="0">
     <div class="chips"><button type="button" class="chip" data-cqamt="${dueAmt || ''}">المطلوب ${fmt(dueAmt)}</button>${st.owed > 0 && st.owed !== dueAmt ? `<button type="button" class="chip" data-cqamt="${st.owed}">المستحق كله ${fmt(st.owed)}</button>` : ''}${st.owed > 1 ? `<button type="button" class="chip" data-cqamt="${r2(st.owed / 2)}">النص ${fmt(r2(st.owed / 2))}</button>` : ''}</div>
     <label>من أنهي حساب</label>
@@ -67,8 +67,7 @@ export function cardEditBlock(f) {
   return `<div class="card debt">
   <label for="fen">الاسم</label><input id="fen" type="text" maxlength="20" value="${esc(f.n)}">
   <label for="fnl">الحد الائتماني</label><input id="fnl" type="text" inputmode="decimal" value="${st.lim || ''}" placeholder="0">
-  <label for="fns">يوم الكشف (١-٢٨)</label><input id="fns" type="text" inputmode="numeric" value="${+f.sd || ''}" placeholder="مثلاً 25">
-  <label for="fnd">يوم الاستحقاق (١-٢٨)</label><input id="fnd" type="text" inputmode="numeric" value="${+f.dd || ''}" placeholder="مثلاً 15">
+  <label for="fnd">يوم السداد (١-٢٨)</label><input id="fnd" type="text" inputmode="numeric" value="${+f.dd || ''}" placeholder="مثلاً 15">
   <label for="fec">المستحق على الكارت دلوقتي (تصحيح)</label><input id="fec" type="text" inputmode="decimal" value="${st.owed || ''}" placeholder="0">
   <small class="sub" style="font-size:13px">لو المستحق الحقيقي مختلف، اكتبه هنا وبيتسجّل كتسوية من غير ما يتحسب مصروف.</small>
   <div class="srow2"><button class="btn" data-csv="${f.i}" type="button">حفظ</button><button class="btn ghost" id="fecx" type="button">إلغاء</button></div>
@@ -79,9 +78,8 @@ export function cardEditBlock(f) {
 export function cardAddFields() {
   return `<label for="fnb">المستحق على الكارت دلوقتي (اختياري)</label><input id="fnb" type="text" inputmode="decimal" placeholder="0">
   <label for="fnl">الحد الائتماني</label><input id="fnl" type="text" inputmode="decimal" placeholder="مثلاً 20000">
-  <label for="fns">يوم الكشف (١-٢٨)</label><input id="fns" type="text" inputmode="numeric" placeholder="مثلاً 25">
-  <label for="fnd">يوم الاستحقاق (١-٢٨)</label><input id="fnd" type="text" inputmode="numeric" placeholder="مثلاً 15">
-  <small class="sub" style="font-size:13px">المستحق بيتخصم من المتاح على الكارت، ومش بيتحسب من فلوسك في البنك. لما تسدد، ده تحويل بين حسابين.</small>`;
+  <label for="fnd">يوم السداد (١-٢٨)</label><input id="fnd" type="text" inputmode="numeric" placeholder="مثلاً 15">
+  <small class="sub" style="font-size:13px">المستحق بيتخصم من المتاح على الكارت، ومش بيتحسب من فلوسك في البنك. لما تسدد يوم السداد، ده تحويل من الحساب اللي تختاره بعد تأكيدك.</small>`;
 }
 
 const numOf = (sel) => { const el = $(sel); return el ? parseFloat(String(digits(el.value || '')).replace(/[^0-9.\-]/g, '')) : NaN; };
@@ -91,10 +89,9 @@ const dayOf = (sel) => { const v = numOf(sel); return Number.isFinite(v) ? Math.
 export function newCardFromForm(name) {
   const owed = numOf('#fnb');
   const lim = numOf('#fnl');
-  const sd = dayOf('#fns'), dd = dayOf('#fnd');
-  if (!(sd > 0)) return { err: 'اكتب يوم الكشف (١-٢٨).' };
-  if (!(dd > 0)) return { err: 'اكتب يوم الاستحقاق (١-٢٨).' };
-  return { f: { i: nid(S.store.fa), n: name, t: 'card', b: Number.isFinite(owed) ? -r2(Math.abs(owed)) : 0, lim: Number.isFinite(lim) ? r2(Math.abs(lim)) : 0, sd, dd } };
+  const dd = dayOf('#fnd');
+  if (!(dd > 0)) return { err: 'اكتب يوم السداد (١-٢٨).' };
+  return { f: { i: nid(S.store.fa), n: name, t: 'card', b: Number.isFinite(owed) ? -r2(Math.abs(owed)) : 0, lim: Number.isFinite(lim) ? r2(Math.abs(lim)) : 0, sd: 0, dd } };
 }
 
 // Reads the card edit form into a patch for one source.
@@ -102,8 +99,8 @@ export function cardEditPatch(f) {
   const name = $('#fen').value.replace(/[<>&"'`]/g, '').trim().slice(0, 20);
   if (!name) return { err: 'اكتب اسم.' };
   const lim = numOf('#fnl'), owed = numOf('#fec');
-  const sd = dayOf('#fns'), dd = dayOf('#fnd');
-  const o = { ...f, n: name, lim: Number.isFinite(lim) ? r2(Math.abs(lim)) : 0, sd, dd };
+  const dd = dayOf('#fnd');
+  const o = { ...f, n: name, lim: Number.isFinite(lim) ? r2(Math.abs(lim)) : 0, sd: 0, dd };
   if (Number.isFinite(owed)) {
     const base = srcBal(f.i) - (+f.adj || 0);
     const aj = r2(-Math.abs(owed) - base);
