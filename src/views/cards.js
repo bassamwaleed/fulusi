@@ -42,10 +42,10 @@ export function cardBlock(f) {
   const fromId = from ? from.i : 0;
   const dueAmt = st.due > 0 ? st.due : st.owed;
   return `<div class="card debt cardacct">
-  <div class="t2"><b>${esc(f.n)}</b><span class="sub">${FT_LBL}${st.lim > 0 ? ' · الحد ' + fmt(st.lim) : ''}</span></div>
-  <div class="facts" style="margin:6px 0 2px"><div><span>متاح</span><b class="${st.avail > 0 ? 'ok' : 'bad'}">${fmt(st.avail)}</b></div><div><span>مستحق</span><b class="${st.owed > 0 ? 'bad' : 'ok'}">${fmt(st.owed)}</b></div></div>
-  ${st.lim > 0 ? `<div class="hb"><div class="b"><i style="width:${Math.max(2, st.usedPct)}%;background:${st.usedPct >= 100 ? '#d33a45' : '#73a89a'}"></i></div><div class="t"><span>مستخدم ${Math.round(st.usedPct)}٪ من الحد</span><span>${fmt(st.owed)} من ${fmt(st.lim)}</span></div></div>` : ''}
-  <small class="sub" style="display:block;line-height:1.7">صرفت عليه ${fmt(st.spent)} الشهر ده</small>
+  <div class="t2"><b>${esc(f.n)}</b><span class="sub">${FT_LBL}</span></div>
+  <div class="facts" style="margin:6px 0 2px"><div><span>الحد</span><b>${st.lim > 0 ? fmt(st.lim) : '—'}</b></div><div><span>اتصرف</span><b class="${st.lim > 0 && st.lim - st.avail > 0 ? 'bad' : 'ok'}">${st.lim > 0 ? fmt(Math.max(0, r2(st.lim - st.avail))) : fmt(Math.max(0, st.owed))}</b></div><div><span>فاضل</span><b class="${st.avail > 0 ? 'ok' : 'bad'}">${fmt(st.avail)}</b></div><div><span>عليه</span><b class="${st.owed > 0 ? 'bad' : 'ok'}">${fmt(st.owed)}</b></div></div>
+  ${st.lim > 0 ? `<div class="hb"><div class="b"><i style="width:${Math.max(2, st.usedPct)}%;background:${st.usedPct >= 100 ? '#d33a45' : '#73a89a'}"></i></div></div>` : ''}
+  <small class="sub" style="display:block;line-height:1.7">مصروف الشهر ده ${fmt(st.spent)}</small>
   ${+f.dd ? `<small class="sub" style="display:block;line-height:1.7">السداد يوم ${+f.dd}</small>` : ''}
   ${dueLine}
   ${!pay ? `<div class="cbtns"><button class="btn sec" data-cpay="${f.i}" type="button">سدّد الكارت</button><button class="btn ghost" data-fed="${f.i}" type="button">تعديل</button>${S.store.fa.length > 1 ? (S.fdel === f.i ? `<button class="btn" data-fdel2="${f.i}" type="button" style="background:#b3402f;color:#fff">أكيد احذف</button>` : `<button class="btn ghost" data-fdel="${f.i}" type="button">حذف</button>`) : ''}</div>` : ''}
