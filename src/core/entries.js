@@ -265,7 +265,7 @@ export function homeView() {
   ${S.store.qk.length ? `<div class="chips qk">${S.store.qk.map((q) => `<button type="button" class="chip" data-qk="${q.i}">${ic(q.c)}<span>${esc(q.l)} · ${fmt(q.a)}</span></button>`).join('')}</div>` : ''}
   ${ntAsk()}
   <section><h2>وضعك دلوقتي</h2>
-  <div class="facts"><div><span>إجمالي الدخل</span><b>${fmt(s.total)}</b></div><div><span>مصروف</span><b>${fmt(s.spent)}</b></div><div><span>ادخرته</span><b>${fmt(s.sv)}</b></div><div><span>المتبقي</span><b>${fmt(s.left)}</b></div>${s.total > 0 ? `<div><span>تصرف في اليوم (${left} يوم باقي)</span><b>${fmt(allow)}</b></div>` : ''}</div>
+  <div class="facts"><div><span>إجمالي الدخل</span><b>${fmt(s.total)}</b></div><div><span>مصروف</span><b>${fmt(s.spent)}</b></div>${s.cardSpent > 0 ? `<div><span>على الكارت (بيتسدد يوم السداد)</span><b>${fmt(s.cardSpent)}</b></div>` : ''}<div><span>ادخرته</span><b>${fmt(s.sv)}</b></div><div><span>المتبقي</span><b>${fmt(s.left)}</b></div>${s.total > 0 ? `<div><span>تصرف في اليوم (${left} يوم باقي)</span><b>${fmt(allow)}</b></div>` : ''}</div>
   ${roHtml(s)}
   ${srcCardHtml()}
   ${s.left < 0 ? `<div class="warn"><b>الرصيد بالسالب</b><br>مصروفك وادخارك أكتر من المتاح (دخل الشهر + المرحّل) بـ ${fmt(-s.left)}.</div>` : ''}</section>
