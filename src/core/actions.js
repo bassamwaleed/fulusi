@@ -470,6 +470,22 @@ export const defSrc = () => (S.store.fa.some((f) => f.i === (S.store.fl || 0)) ?
 
 export const srcGuess = (n) => /فودافون|اتصالات|اورنج|انستا|وي باي|محفظة|wallet|vodafone|orange|etisalat|instapay|we pay/i.test(n) ? 'wallet' : /كاش|نقد|cash/i.test(n) ? 'cash' : 'bank';
 
+// Which source the words point at. A source name in the sentence wins (the longest name first, so
+// «ماستر كارد» beats «كارد»); a card word (كارت/فيزا/كريديت) means the card when there is only one
+// card to mean. 0 when the words name nothing, and then the caller keeps the default source.
+const normSrcTxt = (x) => String(x || '').toLowerCase()
+  .replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+  .replace(/[\u064B-\u0652\u0640]/g, '').trim();
+
+export const srcFromText = (raw) => {
+  const t = normSrcTxt(raw); if (!t) return 0;
+  const named = (S.store.fa || []).filter((f) => { const n = normSrcTxt(f.n); return n.length >= 2 && t.includes(n); })
+    .sort((x, y) => normSrcTxt(y.n).length - normSrcTxt(x.n).length)[0];
+  if (named) return named.i;
+  if (/كارت|فيزا|كريديت|card|credit/.test(t)) { const cards = (S.store.fa || []).filter(isCard); if (cards.length === 1) return cards[0].i; }
+  return 0;
+};
+
 export const srcPick = (sel, attr, ctx) => `<div class="chips">${S.store.fa.map((f) => `<button type="button" class="chip ${f.i === sel ? 'on' : ''}" ${attr}="${f.i}">${esc(f.n)} · ${srcLbl(f)}</button>`).join('')}${S.store.fa.length < 8 && S.qsAdd !== ctx ? `<button type="button" class="chip qsc" data-qsadd="${ctx}">＋ ضيف مصدر</button>` : ''}</div>${S.qsAdd === ctx ? `<div class="qsbox"><input id="qsn" type="text" maxlength="20" placeholder="اسم المصدر (مثلاً: CIB، كاش، فودافون كاش)" autocomplete="off"><input id="qsb" type="text" inputmode="decimal" placeholder="الرصيد الحالي (اختياري)" autocomplete="off"><div class="srow2"><button class="btn sec" id="qsok" type="button">إضافة المصدر</button><button class="btn ghost" id="qsno" type="button">إلغاء</button></div></div>` : ''}`;
 
 export const srcWarn = (id, amt) => { if (!id || !(amt > 0)) return ''; const f = S.store.fa.find((y) => y.i === id); if (!f) return ''; const b = srcBal(id); if (isCard(f)) { const av = cardAvail(f, b); if (av >= amt) return ''; return `<p class="srcwarn">⚠️ المتاح على «${esc(f.n)}» ${fmtS(av)} وأقل من ${fmt(amt)}. هتعدّي الحد الائتماني بـ ${fmtS(amt - av)}. تقدر تكمّل، أو اختار مصدر تاني.</p>`; } if (b >= amt) return ''; return `<p class="srcwarn">⚠️ رصيد «${esc(f.n)}» ${fmtS(b)} وأقل من ${fmt(amt)}. تقدر تكمّل والرصيد هيبقى ${fmtS(b - amt)}، أو اختار مصدر تاني.</p>`; };
