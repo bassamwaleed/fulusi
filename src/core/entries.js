@@ -31,18 +31,19 @@ export function addEntry(p) {
   refreshClock();
   const when = entryDate(p.back);
   const e = { i: S.store.nx, m: when.m, d: when.d, k: p.kind, c: p.cat, a: p.amt, n: p.note };
-  { const _fs = defSrc(); if (_fs && S.store.fa.some((f) => f.i === _fs)) e.fa = _fs; }
+  { const _fs = (p.src && S.store.fa.some((f) => f.i === p.src)) ? p.src : defSrc(); if (_fs && S.store.fa.some((f) => f.i === _fs)) e.fa = _fs; }
   if (p.kind === 'o' && p.cat !== 'save' && p.sub && subList(p.cat).some((b) => b.i === p.sub)) e.s = p.sub;
   if (p.kind === 'o' && p.cat === 'save' && S.store.gl.length) e.g = S.store.gl[0].i;
   let over = ''; if (p.kind === 'o' && p.cat !== 'save' && !(+p.back || 0) && when.m === S.THIS) { const s0 = stats(S.THIS); if (s0.total > 0) { const dim0 = new Date(S.now.getFullYear(), S.now.getMonth() + 1, 0).getDate(), left0 = dim0 - S.now.getDate() + 1, al = dailyAllow(s0, left0); if (p.amt > al) over = ' · ده أكتر من المسموح النهارده (' + fmt(Math.max(0, al)) + ')'; } }
   const sb1 = e.s ? subById(e.s) : null;
-  toast('اتسجل: ' + fmt(p.amt) + ' · ' + (p.kind === 'i' ? 'دخل' : catLabel(p.cat) + (sb1 ? ' › ' + sb1.l : '')) + (p.note ? ' · ' + p.note : '') + (p.kind === 'o' ? budgetNote(p.cat, p.amt) + (e.s ? subBudgetNote(e.s, p.amt) : '') : '') + over);
+  const srcN = e.fa ? (((S.store.fa || []).find((f) => f.i === e.fa) || {}).n || '') : '';
+  toast('اتسجل ✓' + (srcN ? ' على ' + srcN : '') + ': ' + fmt(p.amt) + ' · ' + (p.kind === 'i' ? 'دخل' : catLabel(p.cat) + (sb1 ? ' › ' + sb1.l : '')) + (p.note ? ' · ' + p.note : '') + (p.kind === 'o' ? budgetNote(p.cat, p.amt) + (e.s ? subBudgetNote(e.s, p.amt) : '') : '') + over);
   save({ ...S.store, e: [...S.store.e, e], nx: S.store.nx + 1, fl: e.fa || S.store.fl, fn: 1 });
 }
 
 export const LOADER = (l) => '<div class="boot"><svg class="wl" viewBox="0 0 120 110" width="132" height="121" aria-hidden="true"><defs><clipPath id="wlc"><rect x="14" y="44" width="92" height="56" rx="12"/></clipPath></defs><g class="coin c1"><circle cx="46" cy="0" r="9"/><text x="46" y="4" text-anchor="middle">£</text></g><g class="coin c2"><circle cx="64" cy="0" r="9"/><text x="64" y="4" text-anchor="middle">£</text></g><g class="coin c3"><circle cx="82" cy="0" r="9"/><text x="82" y="4" text-anchor="middle">£</text></g><rect class="wb" x="14" y="44" width="92" height="56" rx="12"/><g clip-path="url(#wlc)"><rect class="wf" x="14" y="44" width="92" height="56"/></g><path class="wfl" d="M14 56 Q14 44 26 44 H94 Q106 44 106 56" fill="none"/><rect class="wt" x="78" y="62" width="34" height="22" rx="8"/><circle class="wd" cx="92" cy="73" r="3.5"/></svg><p class="bl">'+l+'</p></div>';
 
-export const VER = '0.2.1';
+export const VER = '0.2.2';
 
 export const LOADLINES = ["فلوسك في أمان، لحظة ونرتّبها لك 💚","كل جنيه بيتحسب.. ثواني ونبدأ","بنجهّز محفظتك، ثواني وتبقى جاهزة","خطوة صغيرة النهارده، راحة بالك بكرة"];
 
