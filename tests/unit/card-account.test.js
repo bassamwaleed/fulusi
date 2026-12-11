@@ -81,47 +81,44 @@ describe('card as an account', () => {
   });
 });
 
-describe('statement and due date', () => {
-  it('statement day 25, due day 15: the last statement is last month, due next 15th', () => {
+describe('due date (no statement cycle)', () => {
+  it('what is owed is what is due, on the next payment day', () => {
     const s = st([spend(1500)]);
-    expect(s.stmt).toBe('2026-11-25');
-    expect(s.due).toBe(5000);          // the 1,500 charge is after the statement date
-    expect(s.dueOn).toBe('2026-12-15');
+    expect(s.due).toBe(6500);          // everything owed, no statement cut-off
+    expect(s.dueOn).toBe('2026-12-15'); // today is the 9th, so the 15th of this month
     expect(s.left).toBe(6);
   });
 
-  it('after the statement date the whole outstanding amount is due', () => {
-    const s = st([spend(1500)], [], CARD, '2026-12-26');
-    expect(s.stmt).toBe('2026-12-25');
+  it('after the payment day has passed the next month is the one shown', () => {
+    const s = st([spend(1500)], [], CARD, '2026-12-20');
     expect(s.due).toBe(6500);
     expect(s.dueOn).toBe('2027-01-15');
   });
 
-  it('a due day after the statement day falls in the same month', () => {
-    const card = { ...CARD, sd: 5, dd: 25 };
-    const s = st([spend(1500, 3)], [], card, '2026-12-09');
-    expect(s.stmt).toBe('2026-12-05');
-    expect(s.dueOn).toBe('2026-12-25');   // due day after the statement day: same month
+  it('on the payment day itself the date stays today', () => {
+    const s = st([spend(1500)], [], CARD, '2026-12-15');
+    expect(s.dueOn).toBe('2026-12-15');
+    expect(s.left).toBe(0);
   });
 
-  it('a statement day of 31 still lands in February', () => {
-    expect(lastStatement(31, '2026-02-28')).toBe('2026-02-28');
-    expect(dueDate('2026-02-28', 15)).toBe('2026-03-15');
-    // on the 27th the 28th has not arrived yet, so the statement is last month's
-    expect(lastStatement(31, '2026-02-27')).toBe('2026-01-28');
-  });
-
-  it('a card with no statement day simply reports what is owed', () => {
+  it('a card with no payment day reports the debt without a date', () => {
     const card = { ...CARD, sd: 0, dd: 0 };
     const s = st([spend(1500)], [], card);
     expect(s.due).toBe(6500);
     expect(s.dueOn).toBe('');
   });
 
-  it('the statement never asks for more than is still owed', () => {
-    const s = st([spend(1500)], [pay(6000)], CARD, '2026-12-26');
-    expect(s.due).toBe(500);          // 6,500 statement, 6,000 already paid
+  it('paying part of it lowers what is due', () => {
+    const s = st([spend(1500)], [pay(6000)], CARD);
     expect(s.owed).toBe(500);
+    expect(s.due).toBe(500);
+  });
+
+  it('a cleared card has nothing due and no date', () => {
+    const s = st([], [pay(5000)], CARD);
+    expect(s.owed).toBe(0);
+    expect(s.due).toBe(0);
+    expect(s.dueOn).toBe('');
   });
 });
 
