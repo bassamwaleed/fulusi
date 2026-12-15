@@ -177,12 +177,16 @@ export function monthReport() {
   <div class="noprint"${S.store.e.some((x) => x.m === S.viewMonth) ? '' : ' hidden'}><button class="btn" id="pdf" type="button">${ic('print')} حفظ كـ PDF / طباعة</button><button class="btn sec" id="csv" type="button">تحميل الشهر Excel (CSV)</button><button class="btn sec" id="csvall" type="button">تحميل كل الأشهر Excel (CSV)</button><p class="sub" style="font-size:13px">هيفتح نافذة الطباعة، اختار «حفظ كـ PDF». ملف Excel بينزل بكل حركات الشهر.</p></div></div>`;
 }
 
-// Deleting an account is two steps in a fixed order. The old order erased every document first
-// and only then asked the Auth service to delete the account; that call refuses an old session
-// ("auth/requires-recent-login"), so the account stayed and all its data was gone. Now the Auth
-// account is proved deletable first (a fresh sign-in with the password, or the Google popup),
-// and nothing is erased until that succeeds.
+// Deleting an account runs in a fixed order so it can never end the old way: data gone, account
+// still there, nobody told. (1) The Auth account is proved deletable with a fresh sign-in (the
+// password, or the Google popup); nothing is touched before that answers. (2) Every document the
+// account owns is deleted, and one failure stops the whole thing while the account still exists.
+// (3) Only then is the Auth account deleted, retried, so a dropped connection at the last call
+// does not leave the account behind. Every ending tells the user which of the two happened.
 export const DEL_WORD = 'احذف';
+// The account was not deleted because a document delete failed partway. Says so plainly instead
+// of claiming nothing happened.
+export const DEL_PART = 'ممسحناش حسابك. في جزء من بياناتك اتمسح وجزء لأ — جرّب تاني بعد شوية وهنكمّل من حيث ما وقفنا.';
 
 export const authUser = () => (auth && auth.currentUser) || S.user || null;
 
@@ -236,19 +240,38 @@ export async function doAccDel(pw) {
     else await aw2(reauthenticateWithPopup(u, new GoogleAuthProvider()), 90000);
   } catch (e) { return say(delErr(e), false); }
   const uid = u.uid;
-  // Step 2: erase the data. If this stops, the account stays whole and can be tried again.
+  // Step 2: erase the data. Every delete is checked; the first one that fails stops the run
+  // before the Auth account is touched, so the account is never deleted with its data left
+  // behind, and the user is told exactly that.
   say('بنحذف بياناتك...', true);
-  try {
-    try { if (S.unsub) { S.unsub(); S.unsub = null; } } catch (e) {}
-    try { stopSubs(); } catch (e) {}
-    for (const c of ['shares', 'codes', 'mem']) { try { const sn = await aw2(getDocs(query(collection(S.db, c), where('o', '==', uid)))); for (const d of sn.docs) await aw2(deleteDoc(d.ref)); } catch (e) {} }
-    try { stopEnts(); const es = await aw2(getDocs(collection(S.db, 'users', uid, 'entries'))); for (const d of es.docs) await aw2(deleteDoc(d.ref)); } catch (e) {}
-    await aw2(deleteDoc(doc(S.db, 'users', uid)), 15000);
-    for (const c of ['push', 'subs', 'stats', 'presence']) { try { await aw2(deleteDoc(doc(S.db, c, uid))); } catch (e) {} }
-  } catch (e) { return say('مقدرناش نمسح بياناتك، فالحساب لسه زي ما هو. جرّب تاني.', false); }
-  // Step 3: the Auth account itself, now that it is known to be deletable.
-  try { await aw2(deleteUser(u), 20000); }
-  catch (e) { return say('الحساب لسه موجود، لكن بياناتك اتمسحت. اضغط «احذف حسابي نهائياً» تاني عشان نكمّل مسح الحساب.', false); }
+  const failed = [];
+  const delDoc = async (ref) => { try { await aw2(deleteDoc(ref)); } catch (e) { failed.push(ref); } };
+  try { if (S.unsub) { S.unsub(); S.unsub = null; } } catch (e) {}
+  try { stopSubs(); } catch (e) {}
+  for (const c of ['shares', 'codes', 'mem']) {
+    try { const sn = await aw2(getDocs(query(collection(S.db, c), where('o', '==', uid)))); for (const d of sn.docs) await delDoc(d.ref); }
+    catch (e) { failed.push(c); }
+  }
+  try { stopEnts(); const es = await aw2(getDocs(collection(S.db, 'users', uid, 'entries'))); for (const d of es.docs) await delDoc(d.ref); }
+  catch (e) { failed.push('entries'); }
+  if (failed.length) return say(DEL_PART, false);
+  for (const c of ['push', 'subs', 'stats', 'presence']) { try { await aw2(deleteDoc(doc(S.db, c, uid))); } catch (e) { failed.push(c); } }
+  try { await aw2(deleteDoc(doc(S.db, 'users', uid)), 15000); } catch (e) { failed.push('users'); }
+  if (failed.length) return say(DEL_PART, false);
+  // Rows where this account is a member of someone else's share carry its name and email, so
+  // they go too. Best effort: the owner's own data is already gone and this must not block the
+  // account delete on a rule or index the app cannot satisfy.
+  try { const ms = await aw2(getDocs(query(collection(S.db, 'mem'), where('u', '==', uid)))); for (const d of ms.docs) await delDoc(d.ref); } catch (e) {}
+  // Step 3: the Auth account itself, now that it is known to be deletable and its data is gone.
+  // Retried, because a dropped connection on this last call is what used to leave the account
+  // behind after everything else had been erased.
+  say('بنمسح حسابك...', true);
+  let lastErr = null;
+  for (let i = 0; i < 3; i++) {
+    try { await aw2(deleteUser(u), 20000); lastErr = null; break; }
+    catch (e) { lastErr = e; if (i < 2) await new Promise((r) => setTimeout(r, 400 * (i + 1))); }
+  }
+  if (lastErr) return say('الحساب لسه موجود، لكن بياناتك اتمسحت. اضغط «احذف حسابي نهائياً» تاني عشان نكمّل مسح الحساب.', false);
   try { Object.keys(localStorage).filter((k) => k.includes(uid)).forEach((k) => localStorage.removeItem(k)); localStorage.removeItem('fulusi.pt'); } catch (e) {}
   S.adel = { s: 0, msg: '', busy: false };
   S.store = S.mainStore = EMPTY(); S.wl = { n: 'محفظتي', x: [] }; S.aw = 'main';
