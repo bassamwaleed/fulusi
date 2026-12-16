@@ -4,7 +4,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { S, EMPTY } from '../../src/state.js';
 import { fbReset, fbStub, fbCalls } from '../stubs/firebase.js';
-import { accDelHtml, bindAccDel, doAccDel, delErr, DEL_WORD } from '../../src/core/reports.js';
+import { accDelHtml, bindAccDel, doAccDel, delErr, DEL_WORD, DEL_PART } from '../../src/core/reports.js';
 
 vi.mock('../../src/core/render.js', async (importOriginal) => ({ ...(await importOriginal()), render: () => {} }));
 
@@ -110,5 +110,47 @@ describe('a delete that goes through', () => {
     await doAccDel('sahih123'); // reauthenticateWithCredential is a bare stub: no error
     expect(called('reauthenticateWithCredential')).toBe(1);
     expect(fbCalls().map((c) => c.name).indexOf('reauthenticateWithCredential')).toBeLessThan(fbCalls().map((c) => c.name).indexOf('deleteUser'));
+  });
+});
+
+describe('a data delete that stops partway never takes the account with it', () => {
+  it('keeps the Auth account when a document delete fails', async () => {
+    fbStub('reauthenticateWithCredential', async () => ({}));
+    fbStub('getDocs', async () => ({ docs: [{ ref: 'r1' }, { ref: 'r2' }] }));
+    fbStub('deleteDoc', async () => { throw err('permission-denied'); });
+    await doAccDel('sahih123');
+    expect(called('deleteUser')).toBe(0);
+    expect(S.adel.s).toBe(1);
+    expect(S.adel.msg).toBe(DEL_PART);
+    expect(S.authMode).not.toBe('in');
+  });
+
+  it('does not claim nothing was deleted when it stopped partway', () => {
+    expect(DEL_PART).toMatch(/ممسحناش حسابك/);
+    expect(DEL_PART).toMatch(/جزء من بياناتك اتمسح/);
+  });
+});
+
+describe('the Auth delete is retried before the account is declared left behind', () => {
+  it('finishes when a retry succeeds', async () => {
+    fbStub('reauthenticateWithCredential', async () => ({}));
+    fbStub('getDocs', async () => ({ docs: [] }));
+    let n = 0;
+    fbStub('deleteUser', async () => { n += 1; if (n === 1) throw err('auth/network-request-failed'); return {}; });
+    await doAccDel('sahih123');
+    expect(called('deleteUser')).toBe(2);
+    expect(S.adel.s).toBe(0);
+    expect(S.adel.msg).toBe('');
+    expect(S.authMode).toBe('in');
+  });
+
+  it('stops after three attempts and says the account is still there', async () => {
+    fbStub('reauthenticateWithCredential', async () => ({}));
+    fbStub('getDocs', async () => ({ docs: [] }));
+    fbStub('deleteUser', async () => { throw err('auth/network-request-failed'); });
+    await doAccDel('sahih123');
+    expect(called('deleteUser')).toBe(3);
+    expect(S.adel.s).toBe(1);
+    expect(S.adel.msg).toMatch(/الحساب لسه موجود/);
   });
 });
