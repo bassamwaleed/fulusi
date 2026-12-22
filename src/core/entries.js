@@ -252,7 +252,11 @@ function fnClose() {
 // Simple mode: one number and three buttons, for the people who find the full home too much.
 // It is a display choice only - the same stats() and dailyAllow() calls produce the numbers here
 // that the normal home shows, so nothing about what is counted or saved changes with the mode.
-export const simpleOn = () => !!(S.mainStore && S.mainStore.simple);
+// The flag is a display preference, so it lives on the device (like the app-lock PIN) instead of
+// the account document: the store write path rebuilds the user document from a fixed field set,
+// so an extra account field would be dropped on the next snapshot and the mode would flip back.
+export const SIMPLE_KEY = 'fulusi.simple';
+export const simpleOn = () => { try { return localStorage.getItem(SIMPLE_KEY) === '1'; } catch (e) { return false; } };
 
 function simpleHome() {
   const s = stats(S.THIS);
