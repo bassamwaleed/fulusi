@@ -8,7 +8,7 @@ import { shell, chipsHtml, nrm, loadVRules } from '../core/ui-shell.js';
 import { partnerOn, badgeHtml } from '../core/partner.js';
 import { accDelHtml, bindAccDel, rbKey } from '../core/reports.js';
 import { dfmt } from '../core/notify.js';
-import { VER, LR, dlab } from '../core/entries.js';
+import { VER, LR, dlab, simpleOn, SIMPLE_KEY } from '../core/entries.js';
 import { effIOS, installedMode, iosTipHidden, GCSS, render } from '../core/render.js';
 import { setDoc, doc, collection, serverTimestamp, getDocs, getDoc, deleteDoc, updateDoc } from '../firebase.js';
 import { userDetail } from '../core/admin-user.js';
@@ -85,7 +85,7 @@ export function settingsView() {
   <div class="ps m">${pushSection()}</div>
   ${lockHtml()}<section class="ps m" dir="ltr"><p class="eyebrow">Privacy</p><h2>Where your data lives</h2><p class="sub" style="font-size:13px">Your data is stored with Google Firebase so it can sync across your devices, and it is encrypted in transit and at rest by them. Support can review account data only when it is needed to help you with a problem. The app lock (PIN) protects the app screen on your phone; it does not encrypt the data itself.</p><a class="btn sec" href="privacy.html" style="display:block;text-align:center;text-decoration:none">Read the privacy policy</a></section>
   <section class="ps m"><p class="eyebrow">اشتراكك</p><h2>${lifeOn() ? 'مدى الحياة ✓' : 'فلوسي Pro'}</h2>${partnerOn() ? `<div style="margin:2px 0 8px">${badgeHtml('md')}</div>` : ''}<p class="sub" style="font-size:13px;line-height:1.9">${SUB_LINE}</p>${lifeOn() ? '' : '<a class="btn" href="#life" style="display:block;text-align:center;text-decoration:none">فعّل مدى الحياة</a>'}</section>
-  <section class="ps m"><p class="eyebrow">الشكل</p><h2>الوضع البسيط</h2><p class="sub" style="font-size:13px">الرئيسية تبقى 3 أزرار بس: سجّل مصروف، سجّل دخل، وفلوسي فين، ومعاهم رقم تقدر تصرف النهارده. باقي التطبيق زي ما هو، والتحويل بين الوضعين من هنا في أي وقت.</p>${chipsHtml('smp', [['0', 'عادي'], ['1', 'بسيط']], S.mainStore.simple ? '1' : '0')}</section>
+  <section class="ps m"><p class="eyebrow">الشكل</p><h2>الوضع البسيط</h2><p class="sub" style="font-size:13px">الرئيسية تبقى 3 أزرار بس: سجّل مصروف، سجّل دخل، وفلوسي فين، ومعاهم رقم تقدر تصرف النهارده. باقي التطبيق زي ما هو، والتحويل بين الوضعين من هنا في أي وقت.</p>${chipsHtml('smp', [['0', 'عادي'], ['1', 'بسيط']], simpleOn() ? '1' : '0')}</section>
   <section class="ps m"><p class="eyebrow">الشكل</p><h2>الوضع الليلي</h2>${chipsHtml('th', [['auto', 'تلقائي'], ['light', 'فاتح'], ['dark', 'ليلي']], S.store.th)}</section>
   <section class="ps m"><p class="eyebrow">الشكل</p><h2>شكل الأرقام</h2><p class="sub" style="font-size:13px">ده بيغيّر شكل الأرقام في الشاشات بس. المبالغ والحركات زي ما هي.</p>${chipsHtml('num', [['en', '1234'], ['ar', '١٢٣٤']], S.store.num || 'en')}</section>
   <section class="ps m"><p class="eyebrow">على موبايلك</p><h2>ثبّت فلوسي كتطبيق</h2>
@@ -105,14 +105,10 @@ export function settingsView() {
   $('#np').onchange = $('#sp').onchange = () => save({ ...S.store, np: +$('#np').value, sp: +$('#sp').value });
   document.querySelectorAll('[data-chips=smp] .chip').forEach((b) => b.onclick = () => {
     const on = b.dataset.v === '1';
-    if (on === !!S.mainStore.simple) return;
-    // The flag lives on the main wallet's document, so the mode follows the account on every
-    // device and does not change per wallet. It is a display preference: no other field moves.
-    S.mainStore = { ...S.mainStore, simple: on };
-    if (S.aw === 'main') S.store = S.mainStore;
+    if (on === simpleOn()) return;
+    try { localStorage.setItem(SIMPLE_KEY, on ? '1' : '0'); } catch (e) {}
     toast(on ? 'الوضع البسيط اتفعّل ✓' : 'رجعت للوضع العادي ✓');
-    if (on) location.hash = '#home';
-    commit(['main']);
+    if (on) location.hash = '#home'; else render();
   });
   if ($('#rosel')) $('#rosel').onchange = () => { toast($('#rosel').value === '1' ? 'الترحيل شغّال' : 'الترحيل اتوقف'); save({ ...S.store, ro: $('#rosel').value === '1' }); };
   if ($('#icadd')) $('#icadd').onclick = () => { const r = addIncSrc($('#icn').value); if (!r.ok) { $('#icmsg').textContent = r.err; return; } toast('اتضاف المصدر ✓'); save(r.next); };
