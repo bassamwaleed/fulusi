@@ -174,6 +174,10 @@ S.dsrcFa = undefined;
 S.dform = { w: 'me' };
 S.dOpenId = null;
 S.dAddOpen = false;
+// The settled debts/جمعيات sit behind one row so a finished item never crowds the list.
+S.dSetOpen = false;
+S.gmDoneOpen = false;
+S.dincFa = undefined;
 S.payOpen = null;
 S.payBusy = false;
 S.payErr = '';
