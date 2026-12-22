@@ -148,8 +148,7 @@ function load(a) {
 }
 
 const setMode = (on) => {
-  S.mainStore = { ...S.mainStore, simple: on };
-  if (S.aw === 'main') S.store = S.mainStore;
+  localStorage.setItem('fulusi.simple', on ? '1' : '0');
 };
 
 const heroNumber = () => (app().querySelector('.hxb') || {}).textContent;
@@ -250,7 +249,7 @@ describe('the switch in settings', () => {
     expect(chips[0].classList.contains('on')).toBe(true);
 
     chips[1].onclick();
-    expect(S.mainStore.simple).toBe(true);
+    expect(localStorage.getItem('fulusi.simple')).toBe('1');
     render();
     expect(app().querySelector('.smode')).not.toBeNull();
     expect(numbers()).toEqual(before);
@@ -259,19 +258,20 @@ describe('the switch in settings', () => {
     const chips2 = document.querySelectorAll('[data-chips=smp] .chip');
     expect(chips2[1].classList.contains('on')).toBe(true);
     chips2[0].onclick();
-    expect(S.mainStore.simple).toBe(false);
+    expect(localStorage.getItem('fulusi.simple')).toBe('0');
     render();
     expect(app().querySelector('.smode')).toBeNull();
     expect(app().querySelector('#qf')).not.toBeNull();
     expect(numbers()).toEqual(before);
   });
 
-  it('keeps the mode on the main account when the open wallet is another one', () => {
+  it('works the same when another wallet is open, and writes nothing to the account', () => {
     load(ACCOUNTS[4]); // second wallet is open
+    const before = JSON.stringify(S.store);
     settingsView();
     document.querySelectorAll('[data-chips=smp] .chip')[1].onclick();
-    expect(S.mainStore.simple).toBe(true);
-    expect(S.store.simple).toBe(undefined);
+    expect(localStorage.getItem('fulusi.simple')).toBe('1');
+    expect(JSON.stringify(S.store)).toBe(before);
     render();
     expect(app().querySelector('.smode')).not.toBeNull();
   });
