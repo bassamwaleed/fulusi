@@ -29,6 +29,12 @@ export function debtsView() {
     <section><div class="dsec">${x.w === 'me' ? 'الدفعات' : 'الاستلامات'} (${x.py.length})</div>${histHtml(x)}</section>
     <section><div class="dsec">تعديل الدين</div><small class="sub">التصنيف</small>${dcPick(x.i, x.cg)}<small class="sub">نوع الدين</small><div class="dtyseg">${DTYPES.map((c) => `<button type="button" class="chip ${(x.ty || '') === c[0] ? 'on' : ''}" data-dtyb="${c[0]}" data-dtyi="${x.i}">${c[1]}</button>`).join('')}</div>
     ${x.ty === 'lump' ? `<label for="dld${x.i}">ميعاد السداد</label><input id="dld${x.i}" type="text" inputmode="numeric" autocomplete="off" dir="ltr" maxlength="10" placeholder="يوم/شهر/سنة" data-dld="${x.i}" value="${esc(dfld(x.ld || ''))}">` : ''}
+    <div class="dsec">زوّد المبلغ</div><small class="sub">لو استلفت من نفس الشخص تاني: الزيادة بتتضاف على الدين وبتتسجل حركة ${x.w === 'me' ? 'دخل' : 'مصروف'} — الدين القديم ودفعاته زي ما هم.</small>
+    <label for="dinc${x.i}">مبلغ الزيادة (جنيه)</label><input id="dinc${x.i}" type="text" inputmode="decimal" autocomplete="off" placeholder="مثلاً 500">
+    <div class="subhead"><b>${x.w === 'me' ? 'دخلت على أنهي مصدر؟' : 'خرجت من أنهي مصدر؟'}</b><small>اختياري</small></div>
+    ${srcPick(S.dincFa === undefined ? defSrc() : S.dincFa, 'data-dincfa', 'dinc')}
+    <button class="btn sec" data-dincgo="${x.i}" type="button" style="width:100%;margin-top:8px">زوّد المبلغ</button>
+    <p class="msg bad" id="dincmsg${x.i}"></p>
     <div class="srow2" style="margin-top:12px"><button class="btn ghost" data-dsh="${x.i}" type="button">${S.shOpen === 'db:' + x.i ? 'اقفل المشاركة' : 'مشاركة'}</button><button class="btn ghost" data-ddel="${x.i}" type="button">${S.delDebt === x.i ? 'تأكيد الحذف' : 'حذف'}</button></div>${S.shOpen === 'db:' + x.i ? shBox('db', x) : ''}</section>`; };
   const sheetOf = (x) => { const on0 = !x.ty; const mo = x.mo ? Math.min(x.mo, debtRem(x)) : 0, rem = debtRem(x);
     const t1 = new Date(TODAY + 'T12:00:00'); t1.setDate(t1.getDate() - 1); const Y = t1.getFullYear() + '-' + String(t1.getMonth() + 1).padStart(2, '0') + '-' + String(t1.getDate()).padStart(2, '0');
@@ -46,7 +52,13 @@ export function debtsView() {
   const nocg = side.filter((x) => !x.cg);
   const cgUse = dcats().concat(DLEG).filter((c) => side.some((x) => x.cg === c[0]));
   const cgBox = cgUse.length ? `<div class="dcs"><button type="button" class="chip ${!S.dcgf ? 'on' : ''}" data-dsf="">الكل</button>${cgUse.map((c) => `<button type="button" class="chip ${S.dcgf === c[0] ? 'on' : ''}" data-dsf="${c[0]}">${ic(c[0])}${esc(c[1])}</button>`).join('')}</div>${nocg.length ? `<small class="sub">${nocg.length} من غير تصنيف · افتح الدين واختار تصنيفه</small>` : ''}` : '';
-  const list = side.filter((x) => !S.dcgf || x.cg === S.dcgf).map(card).join('');
+  // Settled debts do not sit in the middle of the list: they collapse into one row under the open
+  // ones and come back with a tap. Nothing is hidden for good, and a settled debt that is paid off
+  // again (or has its amount raised) simply moves back up.
+  const shown = side.filter((x) => !S.dcgf || x.cg === S.dcgf);
+  const openD = shown.filter((x) => debtRem(x) > 0), doneD = shown.filter((x) => debtRem(x) <= 0);
+  const list = openD.map(card).join('');
+  const doneRow = doneD.length ? `<button class="dsetrow" id="dsettog" type="button" aria-expanded="${S.dSetOpen ? 'true' : 'false'}"><span>المسددة (${doneD.length})</span><i>${S.dSetOpen ? '▴' : '▾'}</i></button>${S.dSetOpen ? doneD.map(card).join('') : ''}` : '';
   const empty = `<div class="warn"><b>${S.dform.w === 'me' ? 'مفيش ديون عليك' : 'مفيش فلوس ليك عند حد'}</b><br>ضيف ${S.dform.w === 'me' ? 'دين أو قسط' : 'حاجة حد مديونها لك'} من فوق.</div>`;
   const dx = S.dOpenId !== null && S.dform.w !== 'gm' ? S.store.db.find((y) => y.i === S.dOpenId) : null; if (dx && dx.w !== S.dform.w) S.dform.w = dx.w; if (S.dOpenId !== null && !dx && S.dform.w !== 'gm') S.dOpenId = null;
   const px = S.payOpen !== null ? S.store.db.find((y) => y.i === S.payOpen) : null;
@@ -56,7 +68,7 @@ export function debtsView() {
   <section class="dtop">${chipsHtml('dw', [['me', 'عليّ'], ['them', 'ليّا'], ['gm', 'الجمعيات']], S.dform.w)}<button class="btn" id="dtogadd" type="button">${S.dAddOpen ? 'اقفل الإضافة' : '+ إضافة ' + (S.dform.w === 'gm' ? 'جمعية' : 'دين أو قسط')}</button></section>
   ${S.dAddOpen ? (S.dform.w === 'gm' ? gmAddForm() : `<div id="dform"><section>${FXH('إضافة دين أو قسط')}${dformFields()}</section></div>`) : ''}
   ${S.dform.w === 'gm' ? '' : cgBox}
-  ${S.dform.w === 'gm' ? gmCards() : (list || empty)}
+  ${S.dform.w === 'gm' ? gmCards() : ((list || (doneD.length ? '' : empty)) + doneRow)}
   <section><div class="t2" data-intog="1" role="button" tabindex="0"><b>اللي متشارك معاك</b><span class="${S.inShares.length ? 'ok' : 'sub'}">${S.inShares.length ? S.inShares.length + ' حاجة · افتح' : 'عندك كود؟'}</span></div><small class="sub">${S.inOpen ? 'اقفل' : 'دخل بكود حد شاركه معاك. الكود بتلاقيه في تفاصيل أي دين أو جمعية عند صاحبها.'}</small></section>
   ${S.inOpen ? inSharesHtml() : ''}`}${px ? sheetOf(px) : ''}`);
   bindGm();
@@ -68,6 +80,27 @@ export function debtsView() {
   document.querySelectorAll('[data-dsh]').forEach((b) => b.onclick = () => { const k = 'db:' + b.dataset.dsh; S.shOpen = S.shOpen === k ? null : k; S.shMsg = ''; render(); if (S.shOpen === k) { const it = shItem(k); if (it && !(it.cd && it.cd.c)) shMakeCode(k, true); } });
   document.querySelectorAll('[data-gsh]').forEach((b) => b.onclick = () => { const k = 'gm:' + b.dataset.gsh; S.shOpen = S.shOpen === k ? null : k; S.shMsg = ''; render(); if (S.shOpen === k) { const it = shItem(k); if (it && !(it.cd && it.cd.c)) shMakeCode(k, true); } });
   document.querySelectorAll('[data-intog]').forEach((b) => b.onclick = () => { S.inOpen = !S.inOpen; S.shCodeMsg = ''; render(); });
+  { const st = $('#dsettog'); if (st) st.onclick = () => { S.dSetOpen = !S.dSetOpen; render(); }; }
+  document.querySelectorAll('[data-gmdone]').forEach((b) => b.onclick = () => { S.gmDoneOpen = !S.gmDoneOpen; render(); });
+  document.querySelectorAll('[data-dincfa]').forEach((b) => b.onclick = () => { const v = +b.dataset.dincfa; S.dincFa = S.dincFa === v ? 0 : v; render(); });
+  document.querySelectorAll('[data-dincgo]').forEach((b) => b.onclick = async () => {
+    const id = +b.dataset.dincgo, x = S.store.db.find((y) => y.i === id), inp = $('#dinc' + id), msg = $('#dincmsg' + id);
+    if (!x || !inp) return;
+    if (bigAmt(inp.value)) { if (msg) msg.textContent = BIG_MSG; return; }
+    const a = num(inp.value);
+    if (!(a > 0)) { if (msg) msg.textContent = 'اكتب مبلغ الزيادة الأول.'; return; }
+    if (b.dataset.busy) return; b.dataset.busy = '1';
+    // The increase is a real movement: money came in (I owe more) or went out (they owe me more),
+    // so it lands as its own entry with its own source. The old total and its payments stay put.
+    const src = document.querySelector('[data-dincfa].on'), fav = src ? +src.dataset.dincfa : 0;
+    const e = { i: S.store.nx, m: S.THIS, d: S.now.getDate(), k: x.w === 'me' ? 'i' : 'o', c: x.w === 'me' ? 'in' : (catOk(x.cg) ? x.cg : 'other'), a, n: ((x.w === 'me' ? 'زيادة دين ' : 'زيادة سلفة ') + x.p).slice(0, 30) };
+    if (fav && S.store.fa.some((f) => f.i === fav)) e.fa = fav;
+    const db = S.store.db.map((y) => (y.i === id ? { ...y, t: (+y.t || 0) + a } : y));
+    const ok = await save({ ...S.store, db, e: [...S.store.e, e], nx: S.store.nx + 1 });
+    delete b.dataset.busy;
+    toast(ok === false ? 'الزيادة ما اتحفظتش — جرّب تاني' : 'اتزوّد المبلغ واتسجلت حركة ✓' + roundNote(inp.value));
+    render();
+  });
 
   document.querySelectorAll('[data-chips=dw] .chip').forEach((b) => b.onclick = () => { S.dform.w = b.dataset.v; S.dmsg = ''; render(); });
   const dtg = $('#dtogadd'); if (dtg) dtg.onclick = () => { S.dAddOpen = !S.dAddOpen; S.dmsg = ''; render(); if (S.dAddOpen) setTimeout(() => { const f = $('#dp'); if (f) f.scrollIntoView({ block: 'center' }); }, 60); };

@@ -43,7 +43,7 @@ export function addEntry(p) {
 
 export const LOADER = (l) => '<div class="boot"><svg class="wl" viewBox="0 0 120 110" width="132" height="121" aria-hidden="true"><defs><clipPath id="wlc"><rect x="14" y="44" width="92" height="56" rx="12"/></clipPath></defs><g class="coin c1"><circle cx="46" cy="0" r="9"/><text x="46" y="4" text-anchor="middle">£</text></g><g class="coin c2"><circle cx="64" cy="0" r="9"/><text x="64" y="4" text-anchor="middle">£</text></g><g class="coin c3"><circle cx="82" cy="0" r="9"/><text x="82" y="4" text-anchor="middle">£</text></g><rect class="wb" x="14" y="44" width="92" height="56" rx="12"/><g clip-path="url(#wlc)"><rect class="wf" x="14" y="44" width="92" height="56"/></g><path class="wfl" d="M14 56 Q14 44 26 44 H94 Q106 44 106 56" fill="none"/><rect class="wt" x="78" y="62" width="34" height="22" rx="8"/><circle class="wd" cx="92" cy="73" r="3.5"/></svg><p class="bl">'+l+'</p></div>';
 
-export const VER = '0.2.5';
+export const VER = '0.2.7';
 
 export const LOADLINES = ["فلوسك في أمان، لحظة ونرتّبها لك 💚","كل جنيه بيتحسب.. ثواني ونبدأ","بنجهّز محفظتك، ثواني وتبقى جاهزة","خطوة صغيرة النهارده، راحة بالك بكرة"];
 
@@ -232,6 +232,8 @@ const fnHasExpense = () => {
   return (S.wl.x || []).some((w) => w && w.d && any(w.d.e));
 };
 
+const SM_CSS = '<style>.smode{display:flex;flex-direction:column;gap:10px;margin:12px 0 0}.smb{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:62px;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);font-family:inherit;font-size:17px;font-weight:700;padding:0 16px;text-decoration:none;cursor:pointer;width:100%;text-align:start;box-sizing:border-box}.smb i{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;flex:none;color:#fff;font-style:normal}.smb i svg{width:18px;height:18px}.smb.out i{background:#d33a45}.smb.inc i{background:#4f9a88}.smb.rep i{background:#2a7a66}.smb:active{transform:scale(.99)}.smnote{color:var(--ink2);font-size:13px;text-align:center;margin:14px 0 4px}</style>';
+
 const FN_CSS = '<style>.fnc{position:relative;background:var(--tealbg);border:1px solid var(--teal);border-radius:18px;padding:14px 16px;margin:8px 0 12px}.fnc>b{display:block;font-size:16px;padding-inline-end:28px}.fnc p{margin:2px 0 0;color:var(--ink2);font-size:13.5px;line-height:1.8}.fnc .btn{display:block;width:100%;margin-top:10px;background:var(--selbg);color:var(--seltx)}.fnc .fx{position:absolute;top:0;left:0;width:44px;height:44px;border:0;border-radius:50%;background:none;color:var(--ink2);font:inherit;font-size:16px;line-height:1;cursor:pointer}</style>';
 
 function fnCard() {
@@ -247,7 +249,36 @@ function fnClose() {
   commit(['main']);
 }
 
+// Simple mode: one number and three buttons, for the people who find the full home too much.
+// It is a display choice only - the same stats() and dailyAllow() calls produce the numbers here
+// that the normal home shows, so nothing about what is counted or saved changes with the mode.
+// The flag is a display preference, so it lives on the device (like the app-lock PIN) instead of
+// the account document: the store write path rebuilds the user document from a fixed field set,
+// so an extra account field would be dropped on the next snapshot and the mode would flip back.
+export const SIMPLE_KEY = 'fulusi.simple';
+export const simpleOn = () => { try { return localStorage.getItem(SIMPLE_KEY) === '1'; } catch (e) { return false; } };
+
+function simpleHome() {
+  const s = stats(S.THIS);
+  const dim = new Date(S.now.getFullYear(), S.now.getMonth() + 1, 0).getDate(), left = dim - S.now.getDate() + 1;
+  const todaySp = s.outs.filter((x) => x.d === S.now.getDate() && x.c !== 'save').reduce((t, x) => t + x.a, 0);
+  const rs = reservedSplit(), res = rs.fx + rs.sv, allow = Math.max(0, dailyAllow(s, left));
+  shell(`${SM_CSS}
+  ${s.total > 0 ? `<div class="allow"><small>تقدر تصرف النهارده</small><b class="${allow > 0 ? '' : 'low'}">${fmt(allow)}</b>${allow > 0 ? '' : '<small class="lowt">وصلت لحد النهارده، خلّي الباقي للأيام الجاية</small>'}<small>صرفت النهارده ${fmt(todaySp)} · باقي ${left} يوم في الشهر</small>${res > 0 ? `<small>محجوز للفواتير والأقساط والادخار: ${fmt(res)}</small>` : ''}</div>` : ''}
+  <div class="smode">
+    <button class="smb out" id="smbo" type="button"><span>سجّل مصروف</span><i><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M5 12h14"/></svg></i></button>
+    <button class="smb inc" id="smbi" type="button"><span>سجّل دخل</span><i><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></i></button>
+    <a class="smb rep" href="#reports"><span>فلوسي فين؟</span><i>${ic('chart')}</i></a>
+  </div>
+  <p class="smnote">للرجوع للوضع العادي: الإعدادات ← الوضع البسيط.</p>`);
+  // Both buttons go straight to the form: the dial that asks مصروف/دخل is the noise this mode removes.
+  const open = (kind) => { openSheet(); S.sh.kind = kind; S.sh.pick = false; drawSheet(); };
+  const bo = $('#smbo'); if (bo) bo.onclick = () => open('o');
+  const bi = $('#smbi'); if (bi) bi.onclick = () => open('i');
+}
+
 export function homeView() {
+  if (simpleOn()) return simpleHome();
   const nudge = fnCard();
   const s = stats(S.THIS);
   const dim = new Date(S.now.getFullYear(), S.now.getMonth() + 1, 0).getDate(), left = dim - S.now.getDate() + 1;
@@ -405,7 +436,12 @@ export const gmTurn = (g, f) => { const mine = f.mine && !f.got; const pd = gmPa
 export function gmCards() {
   if (!S.store.gm.length) return `<div class="warn"><b>مفيش جمعيات مسجلة</b><br>ضيف جمعية من فوق.</div>`;
   const badge = '<i style="font-style:normal;font-size:13px;padding:1px 6px;border-radius:8px;background:rgba(115,168,154,.18);color:#4d7f72;margin-inline-start:6px;vertical-align:middle">مشترك</i>';
-  return `<section>${S.store.gm.map((g) => { const f = gmInfo(g), op = S.gmCardOpen === g.i, left = Math.max(0, g.m - f.k + 1 - (f.paid ? 1 : 0));
+  // A finished جمعية goes behind one row at the end, exactly like a settled debt, so the list
+  // shows what is still running. Its card (history, delete) is one tap away.
+  const gmDone = S.store.gm.filter((g) => gmInfo(g).over), gmLive = S.store.gm.filter((g) => !gmInfo(g).over);
+  const gmDoneRow = gmDone.length ? `<button class="dsetrow" data-gmdone="1" type="button" aria-expanded="${S.gmDoneOpen ? 'true' : 'false'}"><span>الجمعيات اللي خلصت (${gmDone.length})</span><i>${S.gmDoneOpen ? '▴' : '▾'}</i></button>` : '';
+  const gmList = S.gmDoneOpen ? S.store.gm : gmLive;
+  return `<section>${gmList.map((g) => { const f = gmInfo(g), op = S.gmCardOpen === g.i, left = Math.max(0, g.m - f.k + 1 - (f.paid ? 1 : 0));
     return `<div class="card debt ${op ? 'open' : ''}" style="position:relative">
     ${gmTurn(g, f)}
     <div class="t2" data-gtog="${g.i}" role="button" tabindex="0"${f.over ? '' : ' style="margin-left:80px"'}><b>${esc(g.n)}${g.sh ? badge : ''}</b><span class="ok">تقبض ${fmt(g.a * g.m)}</span></div>
@@ -425,7 +461,7 @@ export function gmCards() {
     ${S.shOpen === 'gm:' + g.i ? shBox('gm', g) : ''}
     ${gmMiss(g).length ? `<div class="srow2"><button class="btn sec" data-gmretro="${g.i}" type="button">سجّل الأقساط الفايتة (${gmMiss(g).length} × ${fmt(g.a)})</button></div>` : ''}
     ${S.gmForm && S.gmForm.i === g.i ? gmFormHtml(g) : ''}
-    </div></div>`; }).join('')}</section>`;
+    </div></div>`; }).join('')}${gmDoneRow}</section>`;
 }
 
 // The member link: one public page per turn number, sent on WhatsApp. It carries the
